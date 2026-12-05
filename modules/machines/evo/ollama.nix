@@ -2,50 +2,70 @@
 # Local LLM inference on evo (Radeon 8060S / Strix Halo, gfx1151, RDNA 3.5).
 #
 # Backend: llama.cpp built with the Vulkan (RADV) backend — ~40% faster than Ollama-ROCm
-# on this iGPU at standard context. A single llama-swap proxy on 127.0.0.1:8081 fronts
-# both models (one OpenAI-compatible endpoint, /v1/models lists both):
-#   - Qwen3.8-27B   ttl 0    never idle-unloaded (Hermes default / coding model); swapped
-#                            out while Gemma runs (one model at a time)
-#   - Gemma4-26B    ttl 1800 loads on demand, unloads after 30 min idle (frees VRAM for
-#                            image-gen). llama-swap spawns/kills the llama-server per model.
+# on this iGPU at standard context. A llama-swap proxy on 127.0.0.1:8081 fronts the
+# model (OpenAI-compatible endpoint):
+#   - Qwen4-35B-A3B ttl 0    never idle-unloaded (Hermes / open-webui model)
 #
 # GGUF weights are fetched declaratively (pinned commit + hash) into the nix store.
 let
-  llamaVulkan = pkgs.llama-cpp.override { vulkanSupport = true; };
+  # v1.1.1 for qwen4_moe (llama.cpp PR #33626); nixpkgs still ships 1.0.0. Drop the
+  # overrideAttrs once nixpkgs is >= 1.1.1. 1.1 moved the web UI to ui/ (default off,
+  # prebuilt download at build time): skip the npm build, open-webui is the chat UI.
+  llamaVulkan = (pkgs.llama-cpp.override { vulkanSupport = true; }).overrideAttrs (old: {
+    version = "1.1.1";
+    src = pkgs.fetchFromGitHub {
+      owner = "ggml-org";
+      repo = "llama.cpp";
+      tag = "v1.1.1";
+      hash = "sha256-TbaztJwADE4M3BsdAQ/tz44UuzHWDRU6uWZWInzjgLw=";
+    };
+    nativeBuildInputs = builtins.filter (p: p != pkgs.npmHooks.npmConfigHook) old.nativeBuildInputs;
+    preConfigure = "";
+    npmDeps = null;
+    cmakeFlags =
+      builtins.filter (f: !(pkgs.lib.hasPrefix "-DLLAMA_BUILD_NUMBER" f || pkgs.lib.hasPrefix "-DLLAMA_BUILD_COMMIT" f)) old.cmakeFlags
+      ++ [
+        (pkgs.lib.cmakeBool "LLAMA_BUILD_UI" false)
+        (pkgs.lib.cmakeBool "LLAMA_USE_PREBUILT_UI" false)
+        (pkgs.lib.cmakeFeature "LLAMA_BUILD_NUMBER" "12977")
+        (pkgs.lib.cmakeFeature "LLAMA_BUILD_COMMIT" "1579b02")
+      ];
+    # Upstream test list changed since 1.0.0 (new network-bound tests); skip for the trial.
+    doCheck = false;
+  });
 
-  qwenGguf = pkgs.fetchurl {
-    name = "qwen3.8-27b-q4km.gguf";
-    url = "https://huggingface.co/unsloth/Qwen3.8-27B-GGUF/resolve/4ca720788d1e01f1bff70c033e0d0028fd02e502/Qwen3.8-27B-UD-Q4_K_M.gguf";
-    hash = "sha256-Mi4ZT/eXQce6pJfCQPZ39UsgGw76tEyo5Q8SKzkSNII=";
+  # Qwen4-35B-A3B UD-Q4_K_XL, split in two shards -> llama-server loads shard 1 and
+  # finds shard 2 next to it, so both go into one directory.
+  qwen4Shard = n: hash: pkgs.fetchurl {
+    name = "Qwen4-35B-A3B-UD-Q4_K_XL-0000${n}-of-00002.gguf";
+    url = "https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF/resolve/0813a7b787906bca5b033be7a99fc952497374c5/UD-Q4_K_XL/Qwen4-35B-A3B-UD-Q4_K_XL-0000${n}-of-00002.gguf";
+    inherit hash;
   };
+  qwen4Dir = pkgs.linkFarm "qwen4-35b-a3b-ud-q4kxl" [
+    { name = "Qwen4-35B-A3B-UD-Q4_K_XL-00001-of-00002.gguf"; path = qwen4Shard "1" "sha256-xwzjkcGmu0ZIN+UsXFZIKSy0i3qzj7AbIjjtBna5fLg="; }
+    { name = "Qwen4-35B-A3B-UD-Q4_K_XL-00002-of-00002.gguf"; path = qwen4Shard "2" "sha256-QZuThW55pvIzgWDZjTtrdQQsV3hq+SwwEEBbe4CNxLQ="; }
+  ];
+  # Unsloth's recommended Qwen4 flags: n-gram table (per_layer_token_embd) stays on CPU,
+  # lazy-loaded from disk via mmap; built-in MTP head for speculative decoding; thinking
+  # sampling params.
+  qwen4Flags = "--load-mode mmap --lazy-mode on -ot per_layer_token_embd=CPU --spec-type draft-mtp --spec-draft-n-max 2 --temp 1.0 --top-p 0.95 --top-k 20 --min-p 0.0";
 
-  gemmaGguf = pkgs.fetchurl {
-    name = "gemma-4-26b-a4b-it-q4km.gguf";
-    url = "https://huggingface.co/unsloth/gemma-4-26B-A4B-it-GGUF/resolve/c099eb48e663fd284577b04978a94ffccb261841/gemma-4-26B-A4B-it-UD-Q4_K_M.gguf";
-    hash = "sha256-8sKLPcR3aTGsb4eeEfID3sY36g8UJnqG7I9hZfY/KT8=";
-  };
-
-  # Shared llama-server flags for both models.
+  # Shared llama-server flags.
   llamaFlags = "--n-gpu-layers 999 --ctx-size 262144 --flash-attn on";
 
-  # llama-swap: one OpenAI-compatible endpoint (:8081) fronting per-model llama-server
-  # processes. It lists every model at /v1/models — so both show up in the Hermes picker
-  # and open-webui — and load/unloads them on demand via per-model `ttl`:
-  #   - qwen3.8-27b : ttl 0  -> never unloaded, always resident (Hermes default/coding)
-  #   - gemma4-26b  : ttl 1800 -> unloads after 30 min idle, freeing VRAM for image-gen
+  # llama-swap: OpenAI-compatible endpoint (:8081) fronting a per-model llama-server
+  # process, listed at /v1/models for Hermes and open-webui. Adding a model later = one
+  # more entry here with its own `ttl`:
+  #   - qwen4-35b-a3b : ttl 0  -> never unloaded, always resident
   # ${PORT} is auto-assigned by llama-swap and injected into each cmd.
   swapConfig = pkgs.writeText "llama-swap.yaml" ''
     models:
-      "qwen3.8-27b":
+      "qwen4-35b-a3b":
         cmd: >
           ${llamaVulkan}/bin/llama-server --port ''${PORT}
-          --model ${qwenGguf} ${llamaFlags} --alias qwen3.8-27b
+          --model ${qwen4Dir}/Qwen4-35B-A3B-UD-Q4_K_XL-00001-of-00002.gguf
+          ${llamaFlags} ${qwen4Flags} --alias qwen4-35b-a3b
         ttl: 0
-      "gemma4-26b":
-        cmd: >
-          ${llamaVulkan}/bin/llama-server --port ''${PORT}
-          --model ${gemmaGguf} ${llamaFlags} --alias gemma4-26b
-        ttl: 1800
   '';
 
   common = {
@@ -57,12 +77,12 @@ let
   };
 in
 {
-  # llama-swap proxy on :8081 — the single OpenAI endpoint for both models. Spawns the
+  # llama-swap proxy on :8081 — the single OpenAI endpoint. Spawns the
   # per-model llama-server processes on demand (see swapConfig above for TTL policy).
   systemd.services.llama-swap = {
     wantedBy = [ "multi-user.target" ];
     after = [ "network.target" ];
-    description = "llama-swap (Qwen3.8-27B resident + Gemma4-26B on-demand) on :8081";
+    description = "llama-swap (Qwen4-35B-A3B resident) on :8081";
     serviceConfig = common // {
       ExecStart = "${pkgs.llama-swap}/bin/llama-swap --config ${swapConfig} --listen 127.0.0.1:8081";
     };

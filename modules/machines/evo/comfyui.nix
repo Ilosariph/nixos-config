@@ -8,8 +8,7 @@
 # The upstream module is imported in modules/hosts/evo.nix, where `inputs` is in
 # scope.
 #
-# VRAM note: llama-swap keeps Qwen3.6-27B resident on the same iGPU. Gemma4-26B
-# unloads after 30 min idle (ollama.nix) to free VRAM for image generation.
+# VRAM note: llama-swap keeps Qwen4-35B-A3B resident on the same iGPU (ollama.nix).
 #
 # nixpkgs ships its own services.comfyui module; disable it so the flake's
 # module (which has the rocmChannel option) owns the option tree.

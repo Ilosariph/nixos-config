@@ -4,11 +4,7 @@
 # Runs as an oci-container (podman, the repo default) with Discord as the input channel
 # and a basic-auth web dashboard on :9119. Talks to the local llama.cpp servers
 # (see ./ollama.nix) over the host network:
-#   - default/coding model : Qwen3.8-27B  @ 127.0.0.1:8081
-#   - manual-switch model  : Gemma4-26B   @ 127.0.0.1:8082
-#
-# Hermes does not auto-route models per task, so Qwen3.8 is the default; Gemma4 is
-# selectable in-chat (/model) or via the dashboard.
+#   - model : Qwen4-35B-A3B @ 127.0.0.1:8081 (llama-swap)
 #
 # Secrets (sops): hermes-discord-token, hermes-dashboard-password (+ hermes-nix-eval-token
 # when dotfiles.services.nixEval is enabled, see modules/packages/nix-eval).
@@ -72,23 +68,21 @@ lib.mkIf cfg.enable {
     restartUnits = [ "podman-hermes.service" ];
     content = ''
       # Hermes config — managed by NixOS/sops-nix. Do not edit on disk.
-      # Both models are served by one llama-swap endpoint (:8081, see ./ollama.nix), so
-      # /v1/models lists both and they appear in the picker automatically. qwen3.8-27b is
-      # the default; select gemma4-26b via /model or the dashboard.
+      # Served by the llama-swap endpoint (:8081, see ./ollama.nix).
       model:
         provider: custom
         # `default`, not `model`: Hermes migrates the old key on load.
-        default: qwen3.8-27b
+        default: qwen4-35b-a3b
         base_url: http://127.0.0.1:8081/v1
         api_key: "none"
         # Auto-detect fails behind llama-swap (/props 404) -> Hermes assumed 196608 and
         # compressed at ~98k. Match llama-server's --ctx-size (see ./ollama.nix).
         context_length: 262144
       timezone: Europe/Zurich
-      # Summarize + web extraction with gemma4-26b (MoE, ~4B active -> much faster
-      # prefill than dense Qwen). llama-swap swaps Qwen out for it and back on the next
-      # chat request. provider: custom is required -> without it Hermes ignores
-      # base_url and falls back to openrouter/nous auto-detect (no credits / no auth).
+      # Summarize + web extraction with the default qwen4-35b-a3b (MoE, ~3B active, ~1.2k
+      # tok/s prefill) -> no llama-swap model swap on compression. provider: custom is
+      # required -> without it Hermes ignores base_url and falls back to openrouter/nous
+      # auto-detect (no credits / no auth).
       # Long timeout: 100k+ token prompts on the iGPU take a while, the 5 min default
       # kept timing out.
       auxiliary:
@@ -96,13 +90,13 @@ lib.mkIf cfg.enable {
           provider: custom
           base_url: http://127.0.0.1:8081/v1
           api_key: "none"
-          model: gemma4-26b
+          model: qwen4-35b-a3b
           timeout: 3600
         web_extract:
           provider: custom
           base_url: http://127.0.0.1:8081/v1
           api_key: "none"
-          model: gemma4-26b
+          model: qwen4-35b-a3b
       display:
         tool_progress: all
       agent:
