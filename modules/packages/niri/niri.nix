@@ -377,7 +377,8 @@
             in ''
             window-rule {
               match app-id="com.core447.StreamController"
-              open-on-output "${rightMonitor}"
+              ${lib.concatMapStrings (id: ''match app-id=r#"${id}"#
+              '') cfg.sideMonitorApps}open-on-output "${rightMonitor}"
             }
             '')}
 

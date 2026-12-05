@@ -111,6 +111,11 @@
           default = [];
           description = "Extra commands to run once on window manager startup (appended to the shared exec-once list).";
         };
+        sideMonitorApps = lib.mkOption {
+          type = lib.types.listOf lib.types.str;
+          default = [];
+          description = "App-id regexes that open on the rightmost monitor, next to StreamController (niri).";
+        };
       };
     };
 

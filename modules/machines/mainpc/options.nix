@@ -59,7 +59,9 @@
   dotfiles.windowManager.settings.execOnce = [
     "streamcontroller"
     "xrandr --output DP-3 --primary"
+    "firefoxpwa site launch 0A780691B320CFD3145B39323E" # Projects Board PWA
   ];
+  dotfiles.windowManager.settings.sideMonitorApps = [ "^FFPWA-0A780691B320CFD3145B39323E$" ];
   dotfiles.direnv.shells = let
     shellsDir = config.dotfiles.direnv.shellsDir;
   in [
