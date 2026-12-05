@@ -64,9 +64,9 @@ in
       '';
     }
   ];
-  # Docker bind-mounts these: idle-timeout=0 (last value wins over the shares
-  # module's 60s) so the mount under a running container never expires.
-  # gid 1000 is what the containers run as (PGID=1000), same as on Ubuntu.
+  # Services bind-mount these: idle-timeout=0 (last value wins over the shares
+  # module's 60s) so the mount under a running service never expires.
+  # gid 1000 is the media group the services run as.
   dotfiles.shares = [
     {
       mountPoint = "/mnt/arr";
