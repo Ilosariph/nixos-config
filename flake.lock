@@ -378,10 +378,10 @@
         "vid-viewer": "vid-viewer"
       },
       "locked": {
-        "lastModified": 1795890944,
-        "narHash": "sha256-eG+iV1yWUDPy3ltLWhRldAqYcXqoFQ/WcZ6t6rkVLtw=",
+        "lastModified": 1796432475,
+        "narHash": "sha256-/HXUtW8BQI/ry61pfOgqSb0qgyVzUcHZXeFEuWWtrfo=",
         "ref": "main",
-        "rev": "00979da35b0a8aca01444a8811e48fc0ca3a4e0a",
+        "rev": "c75f4003d956c88800bab3dbe0c4a1daa8fc7bfe",
         "shallow": true,
         "type": "git",
         "url": "ssh://git@github.com/Ilosariph/nix-private.git"

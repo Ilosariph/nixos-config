@@ -323,6 +323,15 @@
         default = config.dotfiles.wallpapers.directory + "/nice-blue-background.png";
         description = "Wallpaper shown on the noctalia login greeter.";
       };
+      videos = lib.mkOption {
+        type = lib.types.attrsOf lib.types.path;
+        default = { };
+        example = lib.literalExpression ''{ "DP-3" = ./ultrawide.mp4; }'';
+        description = ''
+          Animated video wallpapers per output (connector name → video file), played
+          looped and muted by mpvpaper. Noctalia's own wallpaper is turned off on those outputs.
+        '';
+      };
     };
     security = {
       yubikey = {

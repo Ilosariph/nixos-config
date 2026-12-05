@@ -58,6 +58,8 @@
                 enabled = true;
                 fill_mode = "crop";
                 directory = "${wallpaperStore}";
+                # Outputs with a video wallpaper (mpvpaper, wallpapers.nix) skip noctalia's.
+                monitor = lib.mapAttrs (_: _: { enabled = false; }) osConfig.dotfiles.wallpapers.videos;
               };
 
               bar.main = {
