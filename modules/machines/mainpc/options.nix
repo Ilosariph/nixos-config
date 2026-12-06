@@ -5,7 +5,6 @@
   dotfiles.deploy.deployer.installTool = true;
   dotfiles.deploy.deployer.signingKeySecret = "mainpc-nix-signing-key";
   dotfiles.desktop.enable = true;
-  dotfiles.programs.tmux.enable = false;
   dotfiles.programs.vr.enable = true;
   dotfiles.kernel = "gaming";
   dotfiles.programs.steam.enable = true;

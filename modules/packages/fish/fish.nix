@@ -22,7 +22,13 @@
             };
           };
         };
-        programs.fish.enable = true;
+        programs.fish = {
+          enable = true;
+          # Ctrl+Backspace arrives as ^H (ctrl-h) inside tmux: kitty ignores tmux's extended-keys request
+          interactiveShellInit = ''
+            bind ctrl-h backward-kill-word
+          '';
+        };
         programs.fzf = {
           enable = true;
           enableFishIntegration = true;
