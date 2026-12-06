@@ -219,6 +219,8 @@ mode 0600), add its recipient (`age-keygen -y`), rekey, then install.
 hosts/<host>.yaml # that host's secrets, sops-encrypted to host + you
 unused.yaml     # parked secrets no host uses, encrypted to you only
 shared.yaml     # secrets every host needs, encrypted to all hosts + you
+groups/smb.yaml # SMB share credentials (smb-<share>), encrypted to evo + nucserver + you
+groups/smb-p.yaml # projects share (smb-p), encrypted to evo + mainpc + you
 private.nix     # private-but-not-secret values, plain Nix, read at eval time
 ```
 
@@ -268,6 +270,7 @@ but opens the plain file in `$EDITOR` instead of sops.
 ./secrets.sh edit evo        # pull ~/nix-secrets, sops hosts/evo.yaml,
                              # commit + push, nix flake update nix-secrets
 ./secrets.sh edit shared     # shared.yaml
+./secrets.sh edit groups/smb.yaml  # SMB share credentials
 ./secrets.sh edit private.nix # eval-time values, plain $EDITOR
 ./secrets.sh update          # secrets pushed from another machine → bump lock
 ```

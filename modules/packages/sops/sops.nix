@@ -14,6 +14,8 @@
       # Per-host file: each host can only decrypt its own secrets (+ shared.yaml).
       dotfiles.sops.defaultSecretsFile = lib.mkDefault "${inputs.nix-secrets}/hosts/${cfg.host}.yaml";
       dotfiles.sops.sharedSecretsFile = lib.mkDefault "${inputs.nix-secrets}/shared.yaml";
+      dotfiles.sops.groupSecretsDir = lib.mkDefault "${inputs.nix-secrets}/groups";
+      dotfiles.sops.smbSecretsFile = lib.mkDefault "${cfg.groupSecretsDir}/smb.yaml";
       sops.defaultSopsFile = cfg.defaultSecretsFile;
       sops.age.keyFile = cfg.ageKeyFile;
       # No SSH host key import (classical X25519 / RSA).

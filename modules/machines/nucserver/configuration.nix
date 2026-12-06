@@ -99,9 +99,9 @@ in
 
   sops.secrets = {
     simon-password-hash.neededForUsers = true;
-    smb-arr = { };
-    smb-immich = { };
-    smb-docker-backup = { };
+    smb-arr.sopsFile = config.dotfiles.sops.smbSecretsFile;
+    smb-immich.sopsFile = config.dotfiles.sops.smbSecretsFile;
+    smb-docker-backup.sopsFile = config.dotfiles.sops.smbSecretsFile;
   };
 
   environment.systemPackages = with pkgs; [

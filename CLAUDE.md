@@ -220,6 +220,7 @@ Uses `sops-nix` with age encryption. Secrets live in the private repo `Ilosariph
 - `.sops.yaml` — sops config (recipients: editor/YubiKey, backup and host keys; one creation rule per host file)
 - `hosts/<host>.yaml` — that host's secrets (encrypted to that host + you)
 - `shared.yaml` — secrets all hosts need
+- `groups/<name>.yaml` — secrets for a subset of hosts (`dotfiles.sops.groupSecretsDir`): `smb.yaml` = SMB credentials of evo + nucserver (`smbSecretsFile`), `smb-p.yaml` = projects share, evo + mainpc
 
 New secret: declare it in the host's module (default file) and add it with `./secrets.sh edit <host>`; for a shared one also set `sopsFile` and use `./secrets.sh edit shared`.
 

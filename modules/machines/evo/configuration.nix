@@ -1,13 +1,13 @@
-{ pkgs, ... }:
+{ config, pkgs, ... }:
 {
   imports = [
     ./ollama.nix
   ];
 
   sops.secrets = {
-    smb-p = { };
-    smb-arr = { };
-    smb-docker-backup = { };
+    smb-p.sopsFile = "${config.dotfiles.sops.groupSecretsDir}/smb-p.yaml";
+    smb-arr.sopsFile = config.dotfiles.sops.smbSecretsFile;
+    smb-docker-backup.sopsFile = config.dotfiles.sops.smbSecretsFile;
   };
 
   environment.systemPackages = with pkgs; [

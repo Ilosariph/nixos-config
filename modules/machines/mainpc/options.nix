@@ -129,11 +129,16 @@
     lanHosts = [ "nucserver" "evo" "vps" ];
   };
 
+  # smb-p: groups/smb-p.yaml (evo + mainpc). smb-scan: hosts/mainpc.yaml.
+  # simon_data stays a local file (/etc/nixos/smb-s).
+  sops.secrets.smb-p.sopsFile = "${config.dotfiles.sops.groupSecretsDir}/smb-p.yaml";
+  sops.secrets.smb-scan = { };
+
   dotfiles.shares = [
     {
       mountPoint = "/mnt/projects";
       share = "p";
-      credentials = "/etc/nixos/smb-p";
+      credentials = config.sops.secrets.smb-p.path;
     }
     {
       mountPoint = "/mnt/simon";
@@ -144,7 +149,7 @@
       mountPoint = "/mnt/scan";
       share = "ScansLaserjet";
       server = config.dotfiles.private.lan.scanner;
-      credentials = "/etc/nixos/smb-scan";
+      credentials = config.sops.secrets.smb-scan.path;
     }
   ];
 }

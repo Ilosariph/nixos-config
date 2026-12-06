@@ -943,6 +943,14 @@
         type = lib.types.path;
         description = "sops file for secrets every host needs (set sopsFile to this). Defaults to shared.yaml from the nix-secrets flake input.";
       };
+      groupSecretsDir = lib.mkOption {
+        type = lib.types.path;
+        description = "Dir of sops files shared by a subset of hosts (groups/<name>.yaml, recipients per file in .sops.yaml). Defaults to groups/ in the nix-secrets flake input.";
+      };
+      smbSecretsFile = lib.mkOption {
+        type = lib.types.path;
+        description = "sops file with the SMB share credentials of evo + nucserver (smb-<share>). Defaults to <groupSecretsDir>/smb.yaml. The projects share (smb-p, evo + mainpc) lives in <groupSecretsDir>/smb-p.yaml.";
+      };
     };
 
     kernel = lib.mkOption {
