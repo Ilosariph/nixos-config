@@ -11,6 +11,8 @@
           NEWT_ID=${config.sops.placeholder.${cfg.idSecret}}
           NEWT_SECRET=${config.sops.placeholder.${cfg.secretSecret}}
         '';
+        # The unit file doesn't change on rotation, so restart newt explicitly.
+        templates."newt-env".restartUnits = [ "pangolin-newt.service" ];
       };
 
       users.users.pangolin-newt = {

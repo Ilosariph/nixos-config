@@ -100,9 +100,15 @@ in
     bip = "${dockerHost}/16";
   };
 
-  sops.secrets.crowdsec-traefik-bouncer-key = { };
-  sops.secrets.turnstile-site-key = { };
-  sops.secrets.turnstile-secret-key = { };
+  # The copies in /run/crowdsec-traefik and the LAPI registration only refresh when
+  # their oneshot units re-run; traefik reads the files at start.
+  sops.secrets.crowdsec-traefik-bouncer-key.restartUnits = [
+    "crowdsec-traefik-files.service"
+    "crowdsec-traefik-bouncer-register.service"
+    "docker-traefik.service"
+  ];
+  sops.secrets.turnstile-site-key.restartUnits = [ "crowdsec-traefik-files.service" "docker-traefik.service" ];
+  sops.secrets.turnstile-secret-key.restartUnits = [ "crowdsec-traefik-files.service" "docker-traefik.service" ];
 
   services.crowdsec = {
     enable = true;
@@ -320,7 +326,8 @@ in
   systemd.services.crowdsec-traefik-files = {
     description = "Files for the CrowdSec Traefik bouncer plugin";
     wantedBy = [ "docker.service" ];
-    before = [ "docker.service" ];
+    # docker-traefik too: when both restart together, the files are fresh first.
+    before = [ "docker.service" "docker-traefik.service" ];
     serviceConfig = {
       Type = "oneshot";
       RemainAfterExit = true;
