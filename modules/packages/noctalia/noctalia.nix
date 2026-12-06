@@ -58,8 +58,14 @@
                 enabled = true;
                 fill_mode = "crop";
                 directory = "${wallpaperStore}";
+                # Outputs with a fixed image get a directory holding only that image.
+                per_monitor_directories = osConfig.dotfiles.wallpapers.images != { };
                 # Outputs with a video wallpaper (mpvpaper, wallpapers.nix) skip noctalia's.
-                monitor = lib.mapAttrs (_: _: { enabled = false; }) osConfig.dotfiles.wallpapers.videos;
+                monitor =
+                  lib.mapAttrs (output: file: {
+                    directory = "${pkgs.linkFarm "wallpaper-${output}" { ${baseNameOf file} = file; }}";
+                  }) osConfig.dotfiles.wallpapers.images
+                  // lib.mapAttrs (_: _: { enabled = false; }) osConfig.dotfiles.wallpapers.videos;
               };
 
               bar.main = {

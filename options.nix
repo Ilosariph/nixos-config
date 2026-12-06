@@ -419,6 +419,15 @@
           looped and muted by mpvpaper. Noctalia's own wallpaper is turned off on those outputs.
         '';
       };
+      images = lib.mkOption {
+        type = lib.types.attrsOf lib.types.path;
+        default = { };
+        example = lib.literalExpression ''{ "DP-3" = ./ultrawide.png; }'';
+        description = ''
+          Fixed wallpaper image per output (connector name → image file). Noctalia shows it
+          via a per-monitor directory holding only that image, so random picks keep it.
+        '';
+      };
     };
     security = {
       yubikey = {
