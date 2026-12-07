@@ -112,6 +112,9 @@
 
       services.flatpak.enable = true;
 
+      # Serial access for browser Web Serial
+      users.users.${config.dotfiles.user.name}.extraGroups = [ "dialout" ];
+
       # Noctalia system services (when using noctalia statusbar)
       services.power-profiles-daemon.enable = lib.mkIf (config.dotfiles.windowManager.statusbar == "noctalia") true;
       services.upower.enable = lib.mkIf (config.dotfiles.windowManager.statusbar == "noctalia") true;
