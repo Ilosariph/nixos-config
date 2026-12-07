@@ -45,11 +45,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1796677547,
-        "narHash": "sha256-/3cXR+bMTiMfe6dTixk1vtb5ej3ngt9jJfbehMl5tio=",
+        "lastModified": 1796677893,
+        "narHash": "sha256-AVNkkf769Wj7AxHYc12i7aMOB7EcHgn7v43fUENw1JQ=",
         "owner": "Ilosariph",
         "repo": "ccduo",
-        "rev": "8789d89f7799cf42f74127f80058da68bfe0d054",
+        "rev": "c8e1af6cf6bf66852c5ccf85cf01ed9b11ed0295",
         "type": "github"
       },
       "original": {
