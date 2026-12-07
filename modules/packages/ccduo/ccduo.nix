@@ -23,11 +23,13 @@
             primary ="/dev/input/by-id/usb-CharaChorder_CharaChorder_CCB_S2_DCB4D9A6563A-if01-event-mouse";
             secondary = "/dev/input/by-id/usb-CharaChorder_CharaChorder_CCB_S2_DCB4D9A65EC2-if01-event-mouse";
           };
-          # Left ball scrolls; hold its middle button to switch to moving
-          # (and back). Rewrites keymap slots over serial, RAM only.
+          # Left ball scrolls; hold its physical middle button (reports as
+          # left click) 400 ms to switch to moving and back. Rewrites keymap
+          # slots over serial, RAM only.
           ball_mode = {
             enabled = true;
             default = "scroll";
+            toggle_button = "left";
           };
           # Same curve as yeetmouse (shared values), for the grabbed trackballs.
           accel = let a = import ../yeetmouse/_accel.nix; in {
