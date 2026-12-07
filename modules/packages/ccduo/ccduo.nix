@@ -16,8 +16,11 @@
           devices = {
             # Two CharaChorder CCB S2 trackballs (identical names → by-id
             # paths). Swap if hands are reversed; `ccduo list-devices`.
-            # Other mice (Naga, tightarc) stay usable, driving the primary cursor.
-            primary = "/dev/input/by-id/usb-CharaChorder_CharaChorder_CCB_S2_DCB4D9A6563A-if01-event-mouse";
+            # Other mice (Naga, tightarc) aren't grabbed: niri moves the cursor
+            # (keeps yeetmouse accel; a grab bypasses it), ccduo follows along.
+            # Needs niri's flat accel at speed 0 to stay in sync.
+            grab_other_mice = false;
+            primary ="/dev/input/by-id/usb-CharaChorder_CharaChorder_CCB_S2_DCB4D9A6563A-if01-event-mouse";
             secondary = "/dev/input/by-id/usb-CharaChorder_CharaChorder_CCB_S2_DCB4D9A65EC2-if01-event-mouse";
           };
           profiles = lib.genAttrs [ "merged" "merged-shift" ] (_: {
