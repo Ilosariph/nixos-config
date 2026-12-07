@@ -38,6 +38,7 @@
   dotfiles.programs.blog.enable = true;
   dotfiles.programs.yeetmouse.enable = true;
   dotfiles.programs.motorizedFaders.enable = true;
+  dotfiles.programs.ccduo.enable = true;
   dotfiles.programs.wol.enable = true;
   dotfiles.programs.agentDeck.enable = true;
   dotfiles.programs.digikeyMcp.enable = true;

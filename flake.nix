@@ -110,6 +110,13 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
+    # ccduo: two mice, two cursors on niri (Rust port of CharaChorder CC-Duo).
+    # https://github.com/Ilosariph/ccduo
+    ccduo = {
+      url = "github:Ilosariph/ccduo";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+
     # AgentDeck (Claude Code controller daemon + ESP32 firmware): own fork with
     # the Waveshare 3.49 port, voice drafts and Linux/tmux fixes. Source only;
     # built in modules/packages/agentdeck. https://github.com/Ilosariph/AgentDeck

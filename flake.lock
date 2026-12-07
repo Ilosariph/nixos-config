@@ -38,6 +38,26 @@
         "type": "github"
       }
     },
+    "ccduo": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1796665568,
+        "narHash": "sha256-XFe8ByZMckY//KpmStsuo1ad67VS3ocYyqlkANirasc=",
+        "owner": "Ilosariph",
+        "repo": "ccduo",
+        "rev": "d7df7780526ad1a6c08b407bb431c7759deca2c0",
+        "type": "github"
+      },
+      "original": {
+        "owner": "Ilosariph",
+        "repo": "ccduo",
+        "type": "github"
+      }
+    },
     "comfyui-img-finder": {
       "flake": false,
       "locked": {
@@ -609,6 +629,7 @@
       "inputs": {
         "agentdeck": "agentdeck",
         "apple-silicon": "apple-silicon",
+        "ccduo": "ccduo",
         "comfyui-nix": "comfyui-nix",
         "deploy-rs": "deploy-rs",
         "dfrd": "dfrd",

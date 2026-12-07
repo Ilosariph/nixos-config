@@ -680,6 +680,13 @@
           description = "Enable AgentDeck daemon (user service, whisper.cpp voice, udev rules for ESP32 boards).";
         };
       };
+      ccduo = {
+        enable = lib.mkOption {
+          type = lib.types.bool;
+          default = false;
+          description = "Enable ccduo (two mice, two cursors; CharaChorder CC-Duo port) as a user service.";
+        };
+      };
       yeetmouse = {
         enable = lib.mkOption {
           type = lib.types.bool;
