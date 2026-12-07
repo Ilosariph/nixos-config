@@ -35,7 +35,11 @@
           };
           # Right ball: hold its physical middle button (reports as right
           # click) and the ball scrolls; a quick tap is still right click.
-          hold_scroll.primary = "right";
+          # Speed ~matched to the left ball's firmware scroll (default 10).
+          hold_scroll = {
+            primary = "right";
+            speed = 2.5;
+          };
           # Same curve as yeetmouse (shared values), for the grabbed trackballs.
           accel = let a = import ../yeetmouse/_accel.nix; in {
             mode = "jump";
