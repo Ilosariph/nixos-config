@@ -20,13 +20,24 @@
             primary = "/dev/input/by-id/usb-CharaChorder_CharaChorder_CCB_S2_DCB4D9A6563A-if01-event-mouse";
             secondary = "/dev/input/by-id/usb-CharaChorder_CharaChorder_CCB_S2_DCB4D9A65EC2-if01-event-mouse";
           };
-          # No volume gestures (east-north / east-south).
           profiles = lib.genAttrs [ "merged" "merged-shift" ] (_: {
+            # No volume gestures.
             gestures = {
               east-north = "none";
               east-south = "none";
             };
-          });
+          }) // {
+            split = {
+              # Per report each mouse needs >= aim/100 counts on the axis →
+              # higher = only fast flicks merge (default 600).
+              gesture_aim_pct = 1200;
+              # Merge only via north-south (no warp gestures).
+              gestures = {
+                east-east = "none";
+                west-west = "none";
+              };
+            };
+          };
         };
       };
     };
