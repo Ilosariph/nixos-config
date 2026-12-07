@@ -20,6 +20,13 @@
             primary = "/dev/input/by-id/usb-CharaChorder_CharaChorder_CCB_S2_DCB4D9A6563A-if01-event-mouse";
             secondary = "/dev/input/by-id/usb-CharaChorder_CharaChorder_CCB_S2_DCB4D9A65EC2-if01-event-mouse";
           };
+          # No volume gestures (east-north / east-south).
+          profiles = lib.genAttrs [ "merged" "merged-shift" ] (_: {
+            gestures = {
+              east-north = "none";
+              east-south = "none";
+            };
+          });
         };
       };
     };
