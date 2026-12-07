@@ -33,6 +33,9 @@
             toggle_button = "middle";
             remap = [ [ 2 564 ] ];
           };
+          # Right ball: hold its physical middle button (reports as right
+          # click) and the ball scrolls; a quick tap is still right click.
+          hold_scroll.primary = "right";
           # Same curve as yeetmouse (shared values), for the grabbed trackballs.
           accel = let a = import ../yeetmouse/_accel.nix; in {
             mode = "jump";
