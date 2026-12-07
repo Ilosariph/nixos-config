@@ -23,6 +23,13 @@
             primary ="/dev/input/by-id/usb-CharaChorder_CharaChorder_CCB_S2_DCB4D9A6563A-if01-event-mouse";
             secondary = "/dev/input/by-id/usb-CharaChorder_CharaChorder_CCB_S2_DCB4D9A65EC2-if01-event-mouse";
           };
+          # Same curve as yeetmouse (shared values), for the grabbed trackballs.
+          accel = let a = import ../yeetmouse/_accel.nix; in {
+            mode = "jump";
+            inherit (a) sensitivity acceleration midpoint smoothness;
+            pre_scale = a.preScale;
+            smoothing = a.useSmoothing;
+          };
           profiles = lib.genAttrs [ "merged" "merged-shift" ] (_: {
             # No volume gestures.
             gestures = {

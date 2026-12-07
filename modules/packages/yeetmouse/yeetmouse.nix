@@ -11,16 +11,10 @@
         })
       ];
 
-      hardware.yeetmouse = {
+      hardware.yeetmouse = let a = import ./_accel.nix; in {
         enable = true;
-        sensitivity = 0.257;
-        preScale = 1.0;
-        mode.jump = {
-          acceleration = 7.07;
-          midpoint = 3.63;
-          smoothness = 1.0;
-          useSmoothing = true;
-        };
+        inherit (a) sensitivity preScale;
+        mode.jump = { inherit (a) acceleration midpoint smoothness useSmoothing; };
       };
 
       users.groups.yeetmouse = {};
