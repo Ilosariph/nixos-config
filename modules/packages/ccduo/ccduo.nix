@@ -31,10 +31,16 @@
             smoothing = a.useSmoothing;
           };
           profiles = lib.genAttrs [ "merged" "merged-shift" ] (_: {
-            # No volume gestures.
             gestures = {
+              # No volume gestures.
               east-north = "none";
               east-south = "none";
+              # Both mice same direction: Super+scroll vertically,
+              # Super+I / Super+N horizontally (repeats while moving).
+              north-north = "super+scroll-north";
+              south-south = "super+scroll-south";
+              east-east = "keys:super+i";
+              west-west = "keys:super+n";
             };
           }) // {
             split = {
