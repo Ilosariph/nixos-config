@@ -20,6 +20,11 @@ Writes, never notifying attendees (sendUpdates=none):
   DELETE /calendar/v3/calendars/<cal>/events/<id>         delete, only Hermes-tagged events
 Body fields are allowlisted (no attachments/attendees/conferenceData/extendedProperties).
 Everything else is rejected (403).
+
+With APPROVALS_SOCKET set (hermes-approvals), a PATCH/DELETE on an event Hermes didn't
+create asks Simon on Discord (Allow once / Always allow / Deny); if allowed, this proxy runs
+exactly that stored request itself ("always" first tags the event as Hermes').
+Hermes gets 403 + {"approval": {"id", "status"}} and can poll GET /approvals/<id>.
 """
 import http.server
 import json
@@ -30,6 +35,15 @@ import threading
 import urllib.error
 import urllib.parse
 import urllib.request
+
+APPROVALS = None
+if os.environ.get("APPROVALS_SOCKET"):
+    from approvals_client import Approvals, ApprovalError
+    APPROVALS = Approvals(os.environ["APPROVALS_SOCKET"], "calendar-proxy")
+
+from rate_guard import Paused, RateGuard  # noqa: E402  (hermes-approvals/ on PYTHONPATH)
+
+GUARD = RateGuard("calendar-proxy", APPROVALS)
 
 UPSTREAM = "https://www.googleapis.com"
 SCOPES = ["https://www.googleapis.com/auth/calendar.events"]
@@ -59,9 +73,15 @@ INSTANCES = re.compile(rf"^/calendar/v3/calendars/{SEG}/events/([A-Za-z0-9_]+)/i
 
 
 class Refuse(Exception):
-    def __init__(self, code, msg):
+    def __init__(self, code, msg, extra=None):
         super().__init__(msg)
-        self.code, self.msg = code, msg
+        self.code, self.msg, self.extra = code, msg, extra or {}
+
+
+class NotOwned(Refuse):
+    def __init__(self, event_id, event):
+        super().__init__(403, f"event {event_id} was not created by Hermes; only Hermes' own events may be changed")
+        self.event = event
 
 
 _creds = None
@@ -131,8 +151,43 @@ def hermes_event(cal, event_id):
     event = json.loads(raw)
     tag = ((event.get("extendedProperties") or {}).get("private") or {}).get(TAG_KEY)
     if tag != TAG_VALUE:
-        raise Refuse(403, f"event {event_id} was not created by Hermes; only Hermes' own events may be changed")
+        raise NotOwned(event_id, event)
     return event
+
+
+def must(result):
+    status, _, raw = result
+    if status not in (200, 201, 204):
+        raise RuntimeError(f"google -> {status}: {raw[:300].decode(errors='replace')}")
+    return f"google -> {status}"
+
+
+def tag_event(cal, event_id):
+    """Mark an existing event as Hermes' (keeps its other private properties)."""
+    status, _, raw = upstream("GET", cal_path(cal, "events", event_id))
+    if status != 200:
+        raise RuntimeError(f"event lookup failed: {status}")
+    props = ((json.loads(raw).get("extendedProperties") or {}).get("private") or {})
+    props[TAG_KEY] = TAG_VALUE
+    must(upstream("PATCH", cal_path(cal, "events", event_id),
+                  {"extendedProperties": {"private": props}}, [("sendUpdates", "none")]))
+
+
+def when(t):
+    t = t or {}
+    return t.get("dateTime") or t.get("date") or ""
+
+
+def event_fields(cal, event):
+    org = event.get("organizer") or {}
+    return [
+        ["Calendar", f"{CALENDARS.get(cal, cal)}"],
+        ["When", f"{when(event.get('start'))} → {when(event.get('end'))}"],
+        ["Recurring", "yes" if event.get("recurrence") or event.get("recurringEventId") else ""],
+        ["Location", event.get("location") or ""],
+        ["Organizer", "" if org.get("self") else (org.get("displayName") or org.get("email") or "")],
+        ["Description", re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", event.get("description") or "")).strip()[:500]],
+    ]
 
 
 def check_fields(body):
@@ -180,18 +235,53 @@ class Handler(http.server.BaseHTTPRequestHandler):
 
     def _handle(self, fn):
         path, _, query = self.path.partition("?")
+        if self.command not in ("GET", "HEAD"):
+            try:
+                GUARD.check("delete" if self.command == "DELETE" else "write", f"{self.command} {path}")
+            except Paused as e:
+                return self._send_json(429, {"error": str(e)})
         params = [(k, v) for k, v in urllib.parse.parse_qsl(query, keep_blank_values=True)]
         try:
             fn(path, params)
         except Refuse as e:
-            self._send_json(e.code, {"error": e.msg})
+            self._send_json(e.code, {"error": e.msg, **e.extra})
         except Exception as e:
             self._send_json(500, {"error": f"proxy error: {e!r}"})
+
+    def _guarded(self, cal, event_id, what, change, run, allow_always=True):
+        """Run a write on a Hermes event; for any other event ask Simon on Discord instead."""
+        try:
+            hermes_event(cal, event_id)
+        except NotOwned as e:
+            if APPROVALS is None:
+                raise
+            key = f"{self.command} {self.path} {json.dumps(change, sort_keys=True)}"
+
+            def always():
+                tag_event(cal, event_id)
+                return must(run())
+
+            try:
+                approval = APPROVALS.request(
+                    key, f"{what} event: {e.event.get('summary', '(no title)')}", event_fields(cal, e.event),
+                    change if isinstance(change, str) else json.dumps(change, indent=1, ensure_ascii=False),
+                    lambda: must(run()), always if allow_always else None)
+            except ApprovalError as ae:
+                raise Refuse(403, f"{e.msg}; {ae}")
+            raise Refuse(403, f"{e.msg}. Asked Simon for approval on Discord; if he allows it, the "
+                              f"proxy runs this exact request itself. Don't retry; check "
+                              f"GET /approvals/{approval['id']}.", {"approval": approval})
+        return self._relay(*run())
 
     # Reads -----------------------------------------------------------------
 
     def _get(self, path, params):
         params = [(k, v) for k, v in params if k in READ_PARAMS]
+        if m := re.match(r"^/approvals/([0-9a-f]+)$", path):
+            st = APPROVALS.get(m[1]) if APPROVALS else None
+            if st is None:
+                raise Refuse(404, "unknown approval")
+            return self._send_json(200, st)
         if path in ("/calendars", "/calendars/"):
             return self._send_json(200, [{"id": k, "name": v} for k, v in CALENDARS.items()])
         if m := EVENTS.match(path):
@@ -225,17 +315,16 @@ class Handler(http.server.BaseHTTPRequestHandler):
             cal = calendar(m[1])
             body = self._body()
             check_fields(body)
-            hermes_event(cal, m[2])
-            return self._relay(*upstream("PATCH", cal_path(cal, "events", m[2]), body,
-                                         [("sendUpdates", "none")]))
+            return self._guarded(cal, m[2], "update", body, lambda: upstream(
+                "PATCH", cal_path(cal, "events", m[2]), body, [("sendUpdates", "none")]))
         raise Refuse(403, "write not allowed")
 
     def _delete(self, path, params):
         if m := EVENT.match(path):
             cal = calendar(m[1])
-            hermes_event(cal, m[2])
-            return self._relay(*upstream("DELETE", cal_path(cal, "events", m[2]), None,
-                                         [("sendUpdates", "none")]))
+            return self._guarded(cal, m[2], "DELETE", "delete event", lambda: upstream(
+                "DELETE", cal_path(cal, "events", m[2]), None, [("sendUpdates", "none")]),
+                allow_always=False)
         raise Refuse(403, "write not allowed")
 
     def do_POST(self):

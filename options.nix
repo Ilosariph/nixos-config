@@ -238,6 +238,7 @@
         };
         githubProxy.enable = lib.mkEnableOption "fetch-only GitHub proxy for Hermes (token held by the proxy, push refused)";
         calendar.enable = lib.mkEnableOption "Google Calendar proxy for Hermes (credentials held by the proxy, attachments hidden)";
+        approvals.enable = lib.mkEnableOption "Discord approval prompts for Hermes proxy writes to items it does not own";
       };
       nixEval = {
         enable = lib.mkOption {

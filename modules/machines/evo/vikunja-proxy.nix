@@ -25,6 +25,7 @@ let
   port = 9121;
   label = "Hermes";
   vikunjaHost = config.dotfiles.private.domains.vikunja;
+  approvals = config.dotfiles.services.hermes.approvals.enable;
 in
 lib.mkIf config.dotfiles.services.hermes.enable {
   sops.secrets."vikunja-api-token" = { restartUnits = [ "vikunja-proxy.service" ]; };
@@ -33,12 +34,18 @@ lib.mkIf config.dotfiles.services.hermes.enable {
     description = "Vikunja API proxy for Hermes on 127.0.0.1:${toString port}";
     wantedBy = [ "multi-user.target" ];
     wants = [ "network-online.target" ];
-    after = [ "network-online.target" "sops-nix.service" ];
+    after = [ "network-online.target" "sops-nix.service" ] ++ lib.optional approvals "hermes-approvals.service";
     environment = {
       VIKUNJA_URL = "https://${vikunjaHost}";
       VIKUNJA_PROXY_PORT = toString port;
       VIKUNJA_LABEL = label;
       SSL_CERT_FILE = "/etc/ssl/certs/ca-certificates.crt";
+      PYTHONDONTWRITEBYTECODE = "1";
+      # approvals client + write rate limit (./hermes-approvals/rate_guard.py, defaults there).
+      PYTHONPATH = "${./hermes-approvals}";
+    } // lib.optionalAttrs approvals {
+      # Discord approval prompts for writes to items Hermes doesn't own (./hermes-approvals.nix).
+      APPROVALS_SOCKET = "/run/hermes-approvals/sock";
     };
     serviceConfig = {
       ExecStart = "${pkgs.python3.interpreter} ${./vikunja-proxy.py}";
@@ -51,6 +58,8 @@ lib.mkIf config.dotfiles.services.hermes.enable {
       ProtectHome = true;
       PrivateTmp = true;
       NoNewPrivileges = true;
+    } // lib.optionalAttrs approvals {
+      SupplementaryGroups = [ "hermes-approvals" ];
     };
   };
 

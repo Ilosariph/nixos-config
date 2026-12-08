@@ -3,3 +3,4 @@
 
 *.qcow2
 .claude/
+__pycache__/

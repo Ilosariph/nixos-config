@@ -23,6 +23,7 @@ let
   port = 9124;
   calendars = config.dotfiles.private.hermes.calendars;
   python = pkgs.python3.withPackages (ps: [ ps.google-auth ps.requests ]);
+  approvals = config.dotfiles.services.hermes.approvals.enable;
 in
 lib.mkIf (config.dotfiles.services.hermes.enable && config.dotfiles.services.hermes.calendar.enable) {
   sops.secrets."hermes-calendar-sa" = { restartUnits = [ "calendar-proxy.service" ]; };
@@ -31,12 +32,18 @@ lib.mkIf (config.dotfiles.services.hermes.enable && config.dotfiles.services.her
     description = "Google Calendar API proxy for Hermes on 127.0.0.1:${toString port}";
     wantedBy = [ "multi-user.target" ];
     wants = [ "network-online.target" ];
-    after = [ "network-online.target" "sops-nix.service" ];
+    after = [ "network-online.target" "sops-nix.service" ] ++ lib.optional approvals "hermes-approvals.service";
     environment = {
       CALENDAR_PROXY_PORT = toString port;
       CALENDARS = builtins.toJSON calendars;
       SSL_CERT_FILE = "/etc/ssl/certs/ca-certificates.crt";
       REQUESTS_CA_BUNDLE = "/etc/ssl/certs/ca-certificates.crt";
+      PYTHONDONTWRITEBYTECODE = "1";
+      # approvals client + write rate limit (./hermes-approvals/rate_guard.py, defaults there).
+      PYTHONPATH = "${./hermes-approvals}";
+    } // lib.optionalAttrs approvals {
+      # Discord approval prompts for writes to items Hermes doesn't own (./hermes-approvals.nix).
+      APPROVALS_SOCKET = "/run/hermes-approvals/sock";
     };
     serviceConfig = {
       ExecStart = "${python.interpreter} ${./calendar-proxy.py}";
@@ -48,6 +55,8 @@ lib.mkIf (config.dotfiles.services.hermes.enable && config.dotfiles.services.her
       ProtectHome = true;
       PrivateTmp = true;
       NoNewPrivileges = true;
+    } // lib.optionalAttrs approvals {
+      SupplementaryGroups = [ "hermes-approvals" ];
     };
   };
 

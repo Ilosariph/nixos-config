@@ -10,6 +10,11 @@ Writes: only these, and only on tasks carrying the Hermes label (VIKUNJA_LABEL):
   DELETE /api/v1/tasks/<id>/labels/<label_id>  remove label (not the Hermes label itself)
 Everything else is rejected (403). The label check reads the task fresh from Vikunja on
 every write, so removing the label in Vikunja revokes access immediately.
+
+With APPROVALS_SOCKET set (hermes-approvals), a write to an unlabelled task is not just
+refused: Simon gets a Discord prompt (Allow once / Always allow / Deny) and, if allowed,
+this proxy runs exactly that stored request itself ("always" first adds the label).
+Hermes gets 403 + {"approval": {"id", "status"}} and can poll GET /approvals/<id>.
 """
 import http.server
 import json
@@ -20,6 +25,15 @@ import threading
 import urllib.error
 import urllib.parse
 import urllib.request
+
+APPROVALS = None
+if os.environ.get("APPROVALS_SOCKET"):
+    from approvals_client import Approvals, ApprovalError
+    APPROVALS = Approvals(os.environ["APPROVALS_SOCKET"], "vikunja-proxy")
+
+from rate_guard import Paused, RateGuard  # noqa: E402  (hermes-approvals/ on PYTHONPATH)
+
+GUARD = RateGuard("vikunja-proxy", APPROVALS)
 
 UPSTREAM = os.environ["VIKUNJA_URL"].rstrip("/")
 PORT = int(os.environ.get("VIKUNJA_PROXY_PORT", "9121"))
@@ -59,9 +73,15 @@ TASK_LABEL = re.compile(r"^/api/v1/tasks/(\d+)/labels/(\d+)$")
 
 
 class Refuse(Exception):
-    def __init__(self, code, msg):
+    def __init__(self, code, msg, extra=None):
         super().__init__(msg)
-        self.code, self.msg = code, msg
+        self.code, self.msg, self.extra = code, msg, extra or {}
+
+
+class NotOwned(Refuse):
+    def __init__(self, task_id, task):
+        super().__init__(403, f"task {task_id} has no {LABEL!r} label; only {LABEL}-labelled tasks may be changed")
+        self.task = task
 
 
 def upstream(method, path, body=None, query=""):
@@ -126,8 +146,39 @@ def hermes_task(task_id):
     task = json.loads(raw)
     label_id = hermes_label_id()
     if not any(l.get("id") == label_id for l in task.get("labels") or []):
-        raise Refuse(403, f"task {task_id} has no {LABEL!r} label; only {LABEL}-labelled tasks may be changed")
+        raise NotOwned(task_id, task)
     return task
+
+
+def must(result):
+    """Status text of an executed approved write; raise on failure."""
+    status, _, raw = result
+    if status not in (200, 201, 204):
+        raise RuntimeError(f"vikunja -> {status}: {raw[:300].decode(errors='replace')}")
+    return f"vikunja -> {status}"
+
+
+def add_hermes_label(task_id):
+    status, _, raw = upstream("PUT", f"/api/v1/tasks/{task_id}/labels", {"label_id": hermes_label_id()})
+    if status not in (200, 201):
+        raise RuntimeError(f"adding {LABEL!r} label failed: {status} {raw[:200].decode(errors='replace')}")
+
+
+def task_fields(task):
+    project = task.get("project_id")
+    try:
+        project = f"{upstream_json('GET', f'/api/v1/projects/{project}')['title']} (#{project})"
+    except Exception:
+        pass
+    desc = re.sub(r"<[^>]+>", " ", task.get("description") or "")
+    due = task.get("due_date") or ""
+    return [
+        ["Project", str(project)],
+        ["Due", "" if due.startswith("0001") else due],
+        ["Done", str(task.get("done"))],
+        ["Labels", ", ".join(l.get("title", "") for l in task.get("labels") or [])],
+        ["Description", re.sub(r"\s+", " ", desc).strip()[:500]],
+    ]
 
 
 def check_fields(body, allowed):
@@ -168,16 +219,51 @@ class Handler(http.server.BaseHTTPRequestHandler):
 
     def _handle(self, fn):
         path, _, query = self.path.partition("?")
+        if self.command not in ("GET", "HEAD"):
+            try:
+                GUARD.check("delete" if self.command == "DELETE" else "write", f"{self.command} {path}")
+            except Paused as e:
+                return self._send_json(429, {"error": str(e)})
         try:
             fn(path, query)
         except Refuse as e:
-            self._send_json(e.code, {"error": e.msg})
+            self._send_json(e.code, {"error": e.msg, **e.extra})
         except Exception as e:
             self._send_json(500, {"error": f"proxy error: {e!r}"})
+
+    def _guarded(self, task_id, what, change, run, allow_always=True):
+        """Run a write on a Hermes task; for any other task ask Simon on Discord instead."""
+        try:
+            hermes_task(task_id)
+        except NotOwned as e:
+            if APPROVALS is None:
+                raise
+            key = f"{self.command} {self.path} {json.dumps(change, sort_keys=True)}"
+
+            def always():
+                add_hermes_label(task_id)
+                return must(run())
+
+            try:
+                approval = APPROVALS.request(
+                    key, f"{what} task #{task_id}: {e.task.get('title', '')}", task_fields(e.task),
+                    json.dumps(change, indent=1, ensure_ascii=False) if not isinstance(change, str) else change,
+                    lambda: must(run()), always if allow_always else None)
+            except ApprovalError as ae:
+                raise Refuse(403, f"{e.msg}; {ae}")
+            raise Refuse(403, f"{e.msg}. Asked Simon for approval on Discord; if he allows it, the "
+                              f"proxy runs this exact request itself. Don't retry; check "
+                              f"GET /approvals/{approval['id']}.", {"approval": approval})
+        return self._relay(*run())
 
     # Reads -----------------------------------------------------------------
 
     def _get(self, path, query):
+        if m := re.match(r"^/approvals/([0-9a-f]+)$", path):
+            st = APPROVALS.get(m[1]) if APPROVALS else None
+            if st is None:
+                raise Refuse(404, "unknown approval")
+            return self._send_json(200, st)
         if not GET_PATH.match(path) or ".." in path:
             raise Refuse(404, "not found")
         self._relay(*upstream("GET", path, query=query))
@@ -207,30 +293,34 @@ class Handler(http.server.BaseHTTPRequestHandler):
             check_fields(body, {"label_id"})
             if not isinstance(body.get("label_id"), int):
                 raise Refuse(400, "label_id (int) required")
-            hermes_task(m[1])
-            return self._relay(*upstream("PUT", path, {"label_id": body["label_id"]}))
+            return self._guarded(m[1], "add label to", {"add label_id": body["label_id"]},
+                                 lambda: upstream("PUT", path, {"label_id": body["label_id"]}))
         raise Refuse(403, "write not allowed")
 
     def _post(self, path, query):
         if m := TASK.match(path):
             body = self._body()
             check_fields(body, UPDATE_FIELDS)
-            # Vikunja's update resets omitted fields, so merge onto the current task.
-            task = hermes_task(m[1])
-            task.update(body)
-            task["id"] = int(m[1])
-            return self._relay(*upstream("POST", path, task))
+
+            def run():
+                # Vikunja's update resets omitted fields, so merge onto the current task.
+                task = upstream_json("GET", path)
+                task.update(body)
+                task["id"] = int(m[1])
+                return upstream("POST", path, task)
+
+            return self._guarded(m[1], "update", body, run)
         raise Refuse(403, "write not allowed")
 
     def _delete(self, path, query):
         if m := TASK.match(path):
-            hermes_task(m[1])
-            return self._relay(*upstream("DELETE", path))
+            return self._guarded(m[1], "DELETE", "delete task", lambda: upstream("DELETE", path),
+                                 allow_always=False)
         if m := TASK_LABEL.match(path):
-            hermes_task(m[1])
             if int(m[2]) == hermes_label_id():
                 raise Refuse(403, f"the {LABEL!r} label can only be removed in Vikunja itself")
-            return self._relay(*upstream("DELETE", path))
+            return self._guarded(m[1], "remove label from", {"remove label_id": int(m[2])},
+                                 lambda: upstream("DELETE", path))
         raise Refuse(403, "write not allowed")
 
     def do_PUT(self):
