@@ -60,6 +60,8 @@ in
         dump="${immichNas}/db/immich_db_$(date +%Y-%m-%d_%H-%M-%S).sql.gz"
         ${config.virtualisation.docker.package}/bin/docker exec immich_postgres \
           pg_dumpall --clean --if-exists --username=postgres | ${pkgs.gzip}/bin/gzip > "$dump"
+        # Keep 30 days; only reached when the new dump succeeded.
+        ${pkgs.findutils}/bin/find ${immichNas}/db -maxdepth 1 -name 'immich_db_*.sql.gz' -mtime +30 -delete
         cp -f ${immich}/docker-compose.yml ${immich}/.env ${immichNas}/library/
       '';
     }
