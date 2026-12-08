@@ -3,11 +3,11 @@
     "agentdeck": {
       "flake": false,
       "locked": {
-        "lastModified": 1796663388,
-        "narHash": "sha256-BaVFZg/QUIlneKZaFpj3O/X/o/p3IwTQ3c8lo1DECo4=",
+        "lastModified": 1796763702,
+        "narHash": "sha256-FptQibe7n0KKcfj08pNVVAvysFYk8pyfU4UqGs+5kYU=",
         "owner": "Ilosariph",
         "repo": "AgentDeck",
-        "rev": "85cb26797d73b11e09ef7038e990d8faa890b952",
+        "rev": "6605d294b2c02202c478f1b041308c45875016a2",
         "type": "github"
       },
       "original": {
