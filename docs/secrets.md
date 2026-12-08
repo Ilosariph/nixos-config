@@ -254,6 +254,7 @@ Expected shape (all keys used by this repo):
     discordAllowedUsers = "123,456";
     discordChannel = "789";
     dashboardUsername = "simon";
+    calendars = { "you@gmail.com" = "Personal"; };  # Google calendars Hermes may use (calendar-proxy)
   };
 }
 ```
