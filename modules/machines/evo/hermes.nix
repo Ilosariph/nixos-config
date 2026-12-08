@@ -158,6 +158,9 @@ lib.mkIf cfg.enable {
           model: qwen4-35b-a3b
       display:
         tool_progress: all
+        # Messages sent while a turn runs are queued as follow-up turns instead of
+        # interrupting it (default "interrupt"; "steer" injects them into the running turn).
+        busy_input_mode: queue
       agent:
         verify_on_stop: false
         # Default "medium" -> 400 from llama-server: Qwen4's chat template only knows
