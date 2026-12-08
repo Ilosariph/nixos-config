@@ -3,8 +3,11 @@
 #
 # Runs as an oci-container (podman, the repo default) with Discord as the input channel
 # and a basic-auth web dashboard on :9119. Talks to the local llama.cpp servers
-# (see ./ollama.nix) over the host network:
+# (see ./ollama.nix) through pasta's loopback forward:
 #   - model : Qwen4-35B-A3B @ 127.0.0.1:8081 (llama-swap)
+#
+# Sandbox: own netns (pasta), only cfg.hostPorts of evo's loopback reachable, no LAN;
+# minimal caps, no-new-privileges; with cfg.userns.enable container root is not host root.
 #
 # Secrets (sops): hermes-discord-token, hermes-dashboard-password (+ hermes-nix-eval-token
 # when dotfiles.services.nixEval is enabled, see modules/packages/nix-eval).
@@ -15,6 +18,59 @@ let
   private = config.dotfiles.private.hermes;
   configDir = "/home/${user}/.hermes";
   configSrc = config.sops.templates."hermes-config".path;
+
+  # Network sandbox: own netns, connected by pasta instead of --network=host. pasta runs as
+  # netUser on the host, so its sockets (= all container traffic) are filtered by owner below.
+  # -4: no IPv6 at all (LAN hosts' global v6 addresses can't be listed in a blocklist).
+  # Rootful podman refuses --network=pasta, so pasta is its own unit (hermes-netns): run
+  # unprivileged as netUser (like rootless podman), it creates a userns+netns holding a
+  # sleep; root pins that netns as /run/netns/hermes and the container joins it with
+  # --network=ns:. (Root pasta with --runas + --netns fails: can't setns after dropping.)
+  netUser = "hermes-net";
+  netnsName = "hermes";
+  netnsPath = "/run/netns/${netnsName}";
+  hostPorts = lib.unique cfg.hostPorts;
+  dnsServers = lib.filter (ns: !(lib.hasInfix ":" ns)) config.networking.nameservers;
+  pastaArgs = [ "--config-net" "-4" "-f" "-q"
+    "-t" "9119" # dashboard, inbound from the LAN
+  ] ++ lib.concatMap (p: [ "-T" (toString p) ]) hostPorts
+    ++ [ "--" "${pkgs.coreutils}/bin/sleep" "infinity" ];
+  # Root, after pasta started: wait for its sleep child + configured tap, then pin the netns.
+  pinNetns = pkgs.writeShellScript "hermes-netns-pin" ''
+    set -eu
+    for _ in $(${pkgs.coreutils}/bin/seq 100); do
+      pid=$(${pkgs.procps}/bin/pgrep -P "$MAINPID" -n || true)
+      if [ -n "$pid" ] && ${pkgs.util-linux}/bin/nsenter --net=/proc/$pid/ns/net \
+          ${pkgs.iproute2}/bin/ip -4 -o addr show scope global | ${pkgs.gnugrep}/bin/grep -q inet; then
+        exec ${pkgs.iproute2}/bin/ip netns attach ${netnsName} "$pid"
+      fi
+      ${pkgs.coreutils}/bin/sleep 0.1
+    done
+    echo "pasta namespace not ready" >&2
+    exit 1
+  '';
+
+  # userns: container uid N = host uid idBase+N (root -> idBase, hermes 10000 -> idBase+10000).
+  # Not in any subuid range (users get 100000+65536*n).
+  userns = cfg.userns.enable;
+  idBase = 1000000;
+  hostRoot = if userns then idBase else 0;
+  hostHermes = if userns then idBase + 10000 else 10000;
+  # Re-own the data dir when userns is switched on/off (idempotent: no-op once done).
+  remapIds = pkgs.writeShellScript "hermes-remap-ids" (''
+    set -eu
+    dir=${configDir}
+    remap() {
+      ${pkgs.findutils}/bin/find "$dir" -xdev -user "$1" -exec ${pkgs.coreutils}/bin/chown -h "$2" {} +
+      ${pkgs.findutils}/bin/find "$dir" -xdev -group "$1" -exec ${pkgs.coreutils}/bin/chgrp -h "$2" {} +
+    }
+  '' + (if userns then ''
+    remap 10000 ${toString (idBase + 10000)}
+    remap 0 ${toString idBase}
+  '' else ''
+    remap ${toString (idBase + 10000)} 10000
+    remap ${toString idBase} 0
+  ''));
   # Helper for the nix-eval endpoint, mounted into the container as /usr/local/bin/nix-check.
   # Plain /bin/sh shebang: runs inside the Debian container, not against the nix store.
   # Keeps the token/curl out of SOUL.md (Hermes' prompt-injection scanner flags it).
@@ -30,6 +86,9 @@ let
   '';
 in
 lib.mkIf cfg.enable {
+  # llama-swap (./ollama.nix) + nix-eval; the proxies add their own ports.
+  dotfiles.services.hermes.hostPorts = [ 8081 ] ++ lib.optional nixEval.enable nixEval.port;
+
   sops.secrets."hermes-discord-token" = { mode = "0400"; restartUnits = [ "podman-hermes.service" ]; };
   sops.secrets."hermes-dashboard-password" = { mode = "0400"; restartUnits = [ "podman-hermes.service" ]; };
 
@@ -101,6 +160,9 @@ lib.mkIf cfg.enable {
         tool_progress: all
       agent:
         verify_on_stop: false
+        # Default "medium" -> 400 from llama-server: Qwen4's chat template only knows
+        # low/high/xhigh.
+        reasoning_effort: "high"
       # backend: local -> commands run directly inside this container (Debian 13,
       # has git/apt/python3/curl). The old `docker` backend spawned a sibling
       # container per command and needs a Docker daemon in-container -> we run under
@@ -117,7 +179,8 @@ lib.mkIf cfg.enable {
       mcp_servers:
         nixos:
           command: uvx
-          args: ["mcp-nixos"]
+          # Pinned: unpinned uvx pulls whatever PyPI serves at every start.
+          args: ["mcp-nixos==3.1.1"]
         galaxus:
           url: https://mcp.galaxus.ch
         # Projects board via the token-injecting local proxy (./board-proxy.nix, port must match).
@@ -159,7 +222,11 @@ lib.mkIf cfg.enable {
     after = [ "sops-nix.service" ];
     serviceConfig = {
       Type = "oneshot";
-      ExecStart = "/bin/sh -c 'install -Dm644 ${configSrc} ${configDir}/config.yaml && install -Dm644 /etc/hermes/SOUL.md ${configDir}/SOUL.md'";
+      # Owned by container root (host idBase under userns), as before.
+      ExecStart = [
+        "${remapIds}"
+        "/bin/sh -c 'install -Dm644 -o ${toString hostRoot} -g ${toString hostRoot} ${configSrc} ${configDir}/config.yaml && install -Dm644 -o ${toString hostRoot} -g ${toString hostRoot} /etc/hermes/SOUL.md ${configDir}/SOUL.md'"
+      ];
     };
   };
 
@@ -188,15 +255,17 @@ lib.mkIf cfg.enable {
   };
 
   # Pre-create host dirs for the volume mounts. Owned by the container's `hermes` user
-  # (uid/gid 10000): tmpfiles re-applies owner on every boot/switch, and the image's
+  # (uid/gid 10000, host idBase+10000 under userns): tmpfiles re-applies owner on every boot/switch, and the image's
   # startup chown skips /opt/data itself -> with ${user} as owner Hermes couldn't create
   # files in its data root (Discord thread state, kanban DB) and dropped messages.
   systemd.tmpfiles.rules = [
-    "d ${configDir} 0755 10000 10000 - -"
+    "d ${configDir} 0755 ${toString hostHermes} ${toString hostHermes} - -"
   ];
 
   virtualisation.oci-containers.containers.hermes = {
-    image = "nousresearch/hermes-agent:latest";
+    # Digest-pinned (latest as of 2026-12-08): no silent upgrades on restart, and
+    # container-updates skips it. Bump deliberately: skopeo inspect docker://nousresearch/hermes-agent:latest
+    image = "nousresearch/hermes-agent:latest@sha256:0e964bd756f03328d591d12e5457259fdc494f014defc800dfe36798f9d392a8";
     cmd = [ "gateway" "run" ];
     environmentFiles = [ config.sops.templates."hermes-env".path ];
     # HERMES_WRITE_SAFE_ROOT=/opt/data is baked into the image (also HERMES_HOME),
@@ -208,15 +277,90 @@ lib.mkIf cfg.enable {
       "${configDir}:/opt/data"
       "/mnt/hermes-projects:/opt/data/projects"
     ] ++ lib.optional nixEval.enable "${nixCheck}:/usr/local/bin/nix-check:ro";
-    ports = [ "9119:9119" ];
+    # Dashboard (basic auth) on the LAN via pasta -t 9119 (hermes-netns), IPv4 only; not
+    # exposed via Pangolin.
     extraOptions = [
-      "--network=host"
+      "--network=ns:${netnsPath}"
       "--no-healthcheck"
+      # Image init (s6) runs as root: chown of the data dir, then drops to hermes via
+      # s6-setuidgid. That needs these; the rest of podman's defaults go.
+      "--cap-drop=all"
+      "--cap-add=CHOWN,DAC_OVERRIDE,FOWNER,KILL,SETGID,SETUID"
+      "--security-opt=no-new-privileges"
+      "--pids-limit=4096"
+      "--memory=16g"
+    ] ++ lib.optionals userns [
+      "--uidmap=0:${toString idBase}:65536"
+      "--gidmap=0:${toString idBase}:65536"
     ];
   };
 
-  # SOUL.md is copied in by hermes-config-sync on start -> restart when it changes.
-  systemd.services.podman-hermes.restartTriggers = [ config.environment.etc."hermes/SOUL.md".source ];
+  # pasta's host-side sockets run as this user -> one owner match covers all container traffic.
+  users.users.${netUser} = { isSystemUser = true; group = netUser; };
+  users.groups.${netUser} = { };
+
+  systemd.services.hermes-netns = {
+    description = "Network namespace + pasta for the Hermes container";
+    before = [ "podman-hermes.service" ];
+    after = [ "network-online.target" ];
+    wants = [ "network-online.target" ];
+    serviceConfig = {
+      User = netUser;
+      Group = netUser;
+      # "+": as root.
+      ExecStartPre = "+-${pkgs.iproute2}/bin/ip netns delete ${netnsName}";
+      ExecStart = "${pkgs.passt}/bin/pasta ${lib.escapeShellArgs pastaArgs}";
+      ExecStartPost = "+${pinNetns}";
+      ExecStopPost = "+-${pkgs.iproute2}/bin/ip netns delete ${netnsName}";
+      Restart = "on-failure";
+      RestartSec = 2;
+    };
+  };
+  # Container lives in that netns: stop/restart with it.
+  systemd.services.podman-hermes.bindsTo = [ "hermes-netns.service" ];
+  systemd.services.podman-hermes.partOf = [ "hermes-netns.service" ];
+  systemd.services.podman-hermes.after = [ "hermes-netns.service" ];
+  # podman's default net.ipv4.ping_group_range sysctl can't be written in a netns owned by
+  # hermes-net's userns (crun: Permission denied) -> no default sysctls for this container.
+  systemd.services.podman-hermes.environment.CONTAINERS_CONF = "${pkgs.writeText "hermes-containers.conf" ''
+    [containers]
+    default_sysctls = []
+  ''}";
+
+  # Container egress: internet yes; evo itself only on hostPorts, DNS only to evo's resolvers;
+  # every other LAN/private address, link-local, CGNAT (VPN) and multicast no. LAN services
+  # go through a proxy on a hostPort. Replies on accepted connections (dashboard) pass via conntrack.
+  networking.firewall.extraCommands = ''
+    iptables -N hermes-egress 2>/dev/null || true
+    iptables -F hermes-egress
+    iptables -A hermes-egress -m conntrack --ctstate ESTABLISHED,RELATED -j RETURN
+    ${lib.concatMapStrings (p: ''
+      iptables -A hermes-egress -o lo -p tcp --dport ${toString p} -j RETURN
+    '') hostPorts}
+    # DNS only to evo's own resolvers (pasta forwards the container's DNS there).
+    ${lib.concatMapStrings (ns: ''
+      iptables -A hermes-egress -d ${ns} -p udp --dport 53 -j RETURN
+      iptables -A hermes-egress -d ${ns} -p tcp --dport 53 -j RETURN
+    '') dnsServers}
+    iptables -A hermes-egress -m addrtype --dst-type LOCAL -j REJECT
+    for net in 10.0.0.0/8 172.16.0.0/12 192.168.0.0/16 169.254.0.0/16 100.64.0.0/10 224.0.0.0/4; do
+      iptables -A hermes-egress -d "$net" -j REJECT
+    done
+    iptables -C OUTPUT -m owner --uid-owner ${netUser} -j hermes-egress 2>/dev/null \
+      || iptables -I OUTPUT -m owner --uid-owner ${netUser} -j hermes-egress
+    # pasta -4 opens no v6 sockets; refuse anyway.
+    ip6tables -C OUTPUT -m owner --uid-owner ${netUser} -m conntrack ! --ctstate ESTABLISHED,RELATED -j REJECT 2>/dev/null \
+      || ip6tables -I OUTPUT -m owner --uid-owner ${netUser} -m conntrack ! --ctstate ESTABLISHED,RELATED -j REJECT
+  '';
+  networking.firewall.extraStopCommands = ''
+    iptables -D OUTPUT -m owner --uid-owner ${netUser} -j hermes-egress 2>/dev/null || true
+    iptables -F hermes-egress 2>/dev/null || true
+    iptables -X hermes-egress 2>/dev/null || true
+    ip6tables -D OUTPUT -m owner --uid-owner ${netUser} -m conntrack ! --ctstate ESTABLISHED,RELATED -j REJECT 2>/dev/null || true
+  '';
 
   networking.firewall.allowedTCPPorts = [ 9119 ];
+
+  # SOUL.md is copied in by hermes-config-sync on start -> restart when it changes.
+  systemd.services.podman-hermes.restartTriggers = [ config.environment.etc."hermes/SOUL.md".source ];
 }

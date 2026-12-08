@@ -28,6 +28,9 @@ let
   approvals = config.dotfiles.services.hermes.approvals.enable;
 in
 lib.mkIf config.dotfiles.services.hermes.enable {
+  # Reachable from the Hermes container as 127.0.0.1:${toString port} (./hermes.nix).
+  dotfiles.services.hermes.hostPorts = [ port ];
+
   sops.secrets."vikunja-api-token" = { restartUnits = [ "vikunja-proxy.service" ]; };
 
   systemd.services.vikunja-proxy = {

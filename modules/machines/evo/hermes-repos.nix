@@ -33,6 +33,9 @@ let
   '';
 in
 lib.mkIf (config.dotfiles.services.hermes.enable && config.dotfiles.services.hermes.githubProxy.enable) {
+  # Reachable from the Hermes container as 127.0.0.1:${toString port} (./hermes.nix).
+  dotfiles.services.hermes.hostPorts = [ port ];
+
   sops.secrets."hermes-repos-token" = { restartUnits = [ "git-proxy.service" ]; };
 
   systemd.services.git-proxy = {

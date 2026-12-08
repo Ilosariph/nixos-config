@@ -26,6 +26,9 @@ let
   approvals = config.dotfiles.services.hermes.approvals.enable;
 in
 lib.mkIf (config.dotfiles.services.hermes.enable && config.dotfiles.services.hermes.calendar.enable) {
+  # Reachable from the Hermes container as 127.0.0.1:${toString port} (./hermes.nix).
+  dotfiles.services.hermes.hostPorts = [ port ];
+
   sops.secrets."hermes-calendar-sa" = { restartUnits = [ "calendar-proxy.service" ]; };
 
   systemd.services.calendar-proxy = {

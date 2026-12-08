@@ -239,6 +239,12 @@
         githubProxy.enable = lib.mkEnableOption "fetch-only GitHub proxy for Hermes (token held by the proxy, push refused)";
         calendar.enable = lib.mkEnableOption "Google Calendar proxy for Hermes (credentials held by the proxy, attachments hidden)";
         approvals.enable = lib.mkEnableOption "Discord approval prompts for Hermes proxy writes to items it does not own";
+        userns.enable = lib.mkEnableOption "user namespace for the Hermes container (container root != host root)";
+        hostPorts = lib.mkOption {
+          type = lib.types.listOf lib.types.port;
+          default = [ ];
+          description = "Host 127.0.0.1 TCP ports reachable from the Hermes container (as 127.0.0.1:<port>). Everything else local/LAN is blocked.";
+        };
       };
       nixEval = {
         enable = lib.mkOption {

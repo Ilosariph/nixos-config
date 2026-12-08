@@ -50,8 +50,9 @@ let
   # sampling params.
   qwen4Flags = "--load-mode mmap --lazy-mode on -ot per_layer_token_embd=CPU --spec-type draft-mtp --spec-draft-n-max 2 --temp 1.0 --top-p 0.95 --top-k 20 --min-p 0.0";
 
-  # Shared llama-server flags.
-  llamaFlags = "--n-gpu-layers 999 --ctx-size 262144 --flash-attn on";
+  # Shared llama-server flags. --parallel 1: one slot gets the full ctx (auto-slots split it,
+  # Hermes saw 131072 per request); concurrent requests queue.
+  llamaFlags = "--n-gpu-layers 999 --ctx-size 262144 --parallel 1 --flash-attn on";
 
   # llama-swap: OpenAI-compatible endpoint (:8081) fronting a per-model llama-server
   # process, listed at /v1/models for Hermes and open-webui. Adding a model later = one

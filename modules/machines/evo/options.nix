@@ -22,6 +22,7 @@ in
   dotfiles.services.fail2ban.enable = true;
   dotfiles.services.hermes.enable = true;
   dotfiles.services.hermes.githubProxy.enable = true;
+  dotfiles.services.hermes.userns.enable = true;
   dotfiles.services.hermes.calendar.enable = true;
   dotfiles.services.hermes.approvals.enable = true;
   dotfiles.services.nixEval.enable = true;

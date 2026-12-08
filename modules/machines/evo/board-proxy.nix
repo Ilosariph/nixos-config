@@ -15,6 +15,9 @@ let
   deny = [ "delete_project" "delete_item" ];
 in
 lib.mkIf config.dotfiles.services.hermes.enable {
+  # Reachable from the Hermes container as 127.0.0.1:${toString port} (./hermes.nix).
+  dotfiles.services.hermes.hostPorts = [ port ];
+
   sops.secrets."projects-board-mcp-token" = {
     restartUnits = [ "board-proxy.service" ];
   };
