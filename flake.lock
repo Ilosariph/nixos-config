@@ -396,10 +396,10 @@
     "nix-secrets": {
       "flake": false,
       "locked": {
-        "lastModified": 1796755572,
-        "narHash": "sha256-qS20+BcHmj+y0B9sY/C7Drw4D23otxkD9v0rZu9+o0g=",
+        "lastModified": 1796835361,
+        "narHash": "sha256-kbqkglcFFhz3KtAQyTpxtFv7FrKHMr03Qc0rZsWRHbA=",
         "ref": "main",
-        "rev": "cb06adc7c362b4185f9af4ca5ff33e54dba436a6",
+        "rev": "ab1fc7d045ec217a99cbf6171cbf1a27f6a3ee0a",
         "shallow": true,
         "type": "git",
         "url": "ssh://git@github.com/Ilosariph/nix-secrets.git"

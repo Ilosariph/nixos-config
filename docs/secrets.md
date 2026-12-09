@@ -55,6 +55,22 @@ rm /tmp/nix-secrets-deploy /tmp/nix-secrets-deploy.pub
 ./deploy.sh .#evo
 ```
 
+Same for nix-private (evo imports `nix-private.nixosModules.evo`; a GitHub deploy
+key is valid for one repo only, so it needs its own key):
+
+```bash
+ssh-keygen -t ed25519 -N "" -C "evo nix-private (read-only)" -f /tmp/nix-private-deploy
+# GitHub → Ilosariph/nix-private → Settings → Deploy keys → Add (read-only)
+./secrets.sh edit evo
+#   nix-private-deploy-key: |
+#     <contents of /tmp/nix-private-deploy, indented>
+rm /tmp/nix-private-deploy /tmp/nix-private-deploy.pub
+```
+
+`dotfiles.services.pullSwitch.extraDeployKeys.nix-private = "nix-private-deploy-key"`
+(evo's options.nix) makes pull-switch and nix-eval pick it for that repo
+(`modules/packages/pull-switch/_git-ssh.nix`).
+
 Scope: the key can read nix-secrets only (sops files, still encrypted, +
 `private.nix`). Hermes-edited code is evaluated in pure mode, so it can't read
 the credential file directly; builds run in the nix sandbox.

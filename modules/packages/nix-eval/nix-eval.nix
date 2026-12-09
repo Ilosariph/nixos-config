@@ -12,17 +12,15 @@
   flake.nixosModules.nix-eval = { config, lib, pkgs, ... }:
     let
       cfg = config.dotfiles.services.nixEval;
+      # Other private inputs (nix-private): same per-repo keys as pull-switch.
+      extraKeys = config.dotfiles.services.pullSwitch.extraDeployKeys;
+      gitSsh = import ../pull-switch/_git-ssh.nix { inherit pkgs lib; };
     in
     lib.mkIf cfg.enable {
-      sops.secrets."hermes-nix-eval-token" = {
+      sops.secrets = lib.genAttrs ([ "hermes-nix-eval-token" "nix-secrets-deploy-key" ] ++ lib.attrValues extraKeys) (_: {
         mode = "0400";
         restartUnits = [ "nix-eval.service" ];
-      };
-
-      sops.secrets."nix-secrets-deploy-key" = {
-        mode = "0400";
-        restartUnits = [ "nix-eval.service" ];
-      };
+      });
 
       # Pin GitHub's host key so the non-interactive fetch never hits a TOFU prompt.
       programs.ssh.knownHosts."github.com".publicKey =
@@ -48,15 +46,19 @@
           NIX_EVAL_TIMEOUT = toString cfg.timeout;
           # nix needs a writable HOME for its eval/fetcher cache.
           HOME = "/var/cache/nix-eval";
-          # %d = $CREDENTIALS_DIRECTORY (LoadCredential below).
-          GIT_SSH_COMMAND = "ssh -i %d/nix-secrets-deploy-key -o IdentitiesOnly=yes -o BatchMode=yes";
+          # Keys from $CREDENTIALS_DIRECTORY (LoadCredential below).
+          GIT_SSH_COMMAND = toString (gitSsh {
+            default = "$CREDENTIALS_DIRECTORY/nix-secrets-deploy-key";
+            repoKeys = lib.mapAttrs (_: s: "$CREDENTIALS_DIRECTORY/${s}") extraKeys;
+          });
         };
         serviceConfig = {
           ExecStart = "${pkgs.python3.interpreter} ${./server.py}";
           EnvironmentFile = config.sops.templates."nix-eval-env".path;
           # The DynamicUser can't read the root-owned sops file; systemd hands it a
           # private copy instead.
-          LoadCredential = "nix-secrets-deploy-key:${config.sops.secrets."nix-secrets-deploy-key".path}";
+          LoadCredential = map (s: "${s}:${config.sops.secrets.${s}.path}")
+            ([ "nix-secrets-deploy-key" ] ++ lib.attrValues extraKeys);
           Restart = "on-failure";
           RestartSec = 5;
           # Unprivileged throwaway user: evaluating Hermes-edited code must not be able to

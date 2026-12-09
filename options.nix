@@ -411,6 +411,12 @@
           default = "nix-secrets-deploy-key";
           description = "sops secret with a read-only deploy key for git+ssh inputs (nix-secrets). null = root's own ssh config.";
         };
+        extraDeployKeys = lib.mkOption {
+          type = lib.types.attrsOf lib.types.str;
+          default = { };
+          example = { nix-private = "nix-private-deploy-key"; };
+          description = "GitHub repo name -> sops secret with its read-only deploy key, for other git+ssh inputs (also used by nix-eval). deployKeySecret stays the fallback.";
+        };
       };
     };
 

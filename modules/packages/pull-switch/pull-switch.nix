@@ -16,10 +16,12 @@
   # sshd (if it was running) active again, else it rolls back to the previous system.
   #
   # Secrets (sops): nix-secrets-deploy-key (cfg.deployKeySecret), read-only GitHub
-  # deploy key for the private git+ssh nix-secrets input (shared with nix-eval).
+  # deploy key for the private git+ssh nix-secrets input (shared with nix-eval);
+  # cfg.extraDeployKeys for further private inputs (e.g. nix-private), one key per repo.
   flake.nixosModules.pull-switch = { config, lib, pkgs, ... }:
     let
       cfg = config.dotfiles.services.pullSwitch;
+      gitSsh = import ./_git-ssh.nix { inherit pkgs lib; };
       unit = "pull-switch.service";
       requestFile = "/run/pull-switch/request";
       doneFile = "/run/pull-switch/done";
@@ -131,9 +133,9 @@
         ];
       }];
 
-      sops.secrets = lib.mkIf (cfg.deployKeySecret != null) {
-        ${cfg.deployKeySecret}.mode = "0400";
-      };
+      sops.secrets = lib.mkIf (cfg.deployKeySecret != null) (lib.genAttrs
+        ([ cfg.deployKeySecret ] ++ lib.attrValues cfg.extraDeployKeys)
+        (_: { mode = "0400"; }));
 
       # Pin GitHub's host key so the non-interactive fetch never hits a TOFU prompt.
       programs.ssh.knownHosts."github.com".publicKey =
@@ -155,7 +157,10 @@
         environment = {
           HOME = "/root";
         } // lib.optionalAttrs (cfg.deployKeySecret != null) {
-          GIT_SSH_COMMAND = "ssh -i ${config.sops.secrets.${cfg.deployKeySecret}.path} -o IdentitiesOnly=yes -o BatchMode=yes";
+          GIT_SSH_COMMAND = toString (gitSsh {
+            default = config.sops.secrets.${cfg.deployKeySecret}.path;
+            repoKeys = lib.mapAttrs (_: s: config.sops.secrets.${s}.path) cfg.extraDeployKeys;
+          });
         };
         serviceConfig = {
           Type = "oneshot";
