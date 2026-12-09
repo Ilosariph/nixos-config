@@ -2,7 +2,7 @@
 # Nous Research Hermes agent on evo.
 #
 # Runs as an oci-container (podman, the repo default) with Discord as the input channel
-# and a basic-auth web dashboard on :9119. Talks to the local llama.cpp servers
+# and the gateway Webapp (password sign-in) on :9119. Talks to the local llama.cpp servers
 # (see ./ollama.nix) through pasta's loopback forward:
 #   - model : Qwen4-35B-A3B @ 127.0.0.1:8081 (llama-swap)
 #
@@ -32,7 +32,7 @@ let
   hostPorts = lib.unique cfg.hostPorts;
   dnsServers = lib.filter (ns: !(lib.hasInfix ":" ns)) config.networking.nameservers;
   pastaArgs = [ "--config-net" "-4" "-f" "-q"
-    "-t" "9119" # dashboard, inbound from the LAN
+    "-t" "9119" # gateway Webapp, inbound from the LAN
   ] ++ lib.concatMap (p: [ "-T" (toString p) ]) hostPorts
     ++ cfg.pastaExtraArgs
     ++ [ "--" "${pkgs.coreutils}/bin/sleep" "infinity" ];
@@ -93,7 +93,7 @@ lib.mkIf cfg.enable {
   sops.secrets."hermes-discord-token" = { mode = "0400"; restartUnits = [ "podman-hermes.service" ]; };
   sops.secrets."hermes-dashboard-password" = { mode = "0400"; restartUnits = [ "podman-hermes.service" ]; };
 
-  # Environment file for the container (secrets + dashboard/discord config).
+  # Environment file for the container (secrets + Webapp sign-in/discord config).
   #
   # Discord access control lives here (not in config.yaml) — env keys are the
   # schema-verified surface (see Hermes messaging docs):
@@ -101,6 +101,8 @@ lib.mkIf cfg.enable {
   #   - ALLOWED_CHANNELS: restrict bot to the home channel only
   #   - HOME_CHANNEL   : default channel for automated/job delivery
   #   - REQUIRE_MENTION=false : respond without @mention in the allowed channel
+  # HERMES_DASHBOARD_BASIC_AUTH_* = Webapp password sign-in (provider shared with the old
+  # dashboard). No HERMES_DASHBOARD=1 -> the image's deprecated s6 dashboard slot stays off.
   sops.templates."hermes-env" = {
     mode = "0400";
     restartUnits = [ "podman-hermes.service" ];
@@ -110,9 +112,6 @@ lib.mkIf cfg.enable {
       DISCORD_ALLOWED_CHANNELS=${private.discordChannel}
       DISCORD_HOME_CHANNEL=${private.discordChannel}
       DISCORD_REQUIRE_MENTION=false
-      HERMES_DASHBOARD=1
-      HERMES_DASHBOARD_HOST=0.0.0.0
-      HERMES_DASHBOARD_PORT=9119
       HERMES_DASHBOARD_BASIC_AUTH_USERNAME=${private.dashboardUsername}
       HERMES_DASHBOARD_BASIC_AUTH_PASSWORD=${config.sops.placeholder."hermes-dashboard-password"}
       HERMES_TIMEZONE=Europe/Zurich
@@ -139,6 +138,13 @@ lib.mkIf cfg.enable {
         # compressed at ~98k. Match llama-server's --ctx-size (see ./ollama.nix).
         context_length: 262144
       timezone: Europe/Zurich
+      # Gateway Webapp (replaces the deprecated dashboard), same address as before. Non-loopback
+      # bind -> sign-in gate (HERMES_DASHBOARD_BASIC_AUTH_* in the env file); fails closed
+      # without a provider. LAN via pasta -t 9119.
+      webapp:
+        enabled: true
+        host: 0.0.0.0
+        port: 9119
       # Summarize + web extraction with the default qwen4-35b-a3b (MoE, ~3B active, ~1.2k
       # tok/s prefill) -> no llama-swap model swap on compression. provider: custom is
       # required -> without it Hermes ignores base_url and falls back to openrouter/nous
@@ -321,7 +327,7 @@ lib.mkIf cfg.enable {
       "${configDir}:/opt/data"
       "/mnt/hermes-projects:/opt/data/projects"
     ] ++ lib.optional nixEval.enable "${nixCheck}:/usr/local/bin/nix-check:ro";
-    # Dashboard (basic auth) on the LAN via pasta -t 9119 (hermes-netns), IPv4 only; not
+    # Webapp (password sign-in) on the LAN via pasta -t 9119 (hermes-netns), IPv4 only; not
     # exposed via Pangolin.
     extraOptions = [
       "--network=ns:${netnsPath}"
@@ -373,7 +379,7 @@ lib.mkIf cfg.enable {
 
   # Container egress: internet yes; evo itself only on hostPorts, DNS only to evo's resolvers;
   # every other LAN/private address, link-local, CGNAT (VPN) and multicast no. LAN services
-  # go through a proxy on a hostPort. Replies on accepted connections (dashboard) pass via conntrack.
+  # go through a proxy on a hostPort. Replies on accepted connections (Webapp) pass via conntrack.
   networking.firewall.extraCommands = ''
     iptables -N hermes-egress 2>/dev/null || true
     iptables -F hermes-egress
