@@ -145,14 +145,45 @@ lib.mkIf cfg.enable {
       # auto-detect (no credits / no auth).
       # Long timeout: 100k+ token prompts on the iGPU take a while, the 5 min default
       # kept timing out.
+      # reasoning_effort low on side tasks: faster on the iGPU; Qwen4 knows low/high/xhigh only.
+      # vision: qwen4 with its mmproj (./ollama.nix).
       auxiliary:
+        vision:
+          provider: custom
+          base_url: http://127.0.0.1:8081/v1
+          api_key: "none"
+          model: qwen4-35b-a3b
+          reasoning_effort: low
+          timeout: 300
         compression:
           provider: custom
           base_url: http://127.0.0.1:8081/v1
           api_key: "none"
           model: qwen4-35b-a3b
           timeout: 3600
+          reasoning_effort: low
         web_extract:
+          provider: custom
+          base_url: http://127.0.0.1:8081/v1
+          api_key: "none"
+          model: qwen4-35b-a3b
+          reasoning_effort: low
+        title_generation:
+          provider: custom
+          base_url: http://127.0.0.1:8081/v1
+          api_key: "none"
+          model: qwen4-35b-a3b
+          reasoning_effort: low
+          timeout: 300
+        session_search:
+          provider: custom
+          base_url: http://127.0.0.1:8081/v1
+          api_key: "none"
+          model: qwen4-35b-a3b
+          reasoning_effort: low
+          timeout: 600
+          max_concurrency: 1
+        background_review:
           provider: custom
           base_url: http://127.0.0.1:8081/v1
           api_key: "none"
@@ -167,6 +198,11 @@ lib.mkIf cfg.enable {
         # Default "medium" -> 400 from llama-server: Qwen4's chat template only knows
         # low/high/xhigh.
         reasoning_effort: "high"
+        # image_gen needs FAL/OpenAI keys, tts unused on Discord -> fewer tool schemas per call.
+        disabled_toolsets: [image_gen, tts]
+      # One llama-server slot (--parallel 1): parallel subagents would only queue.
+      delegation:
+        max_concurrent_children: 1
       # backend: local -> commands run directly inside this container (Debian 13,
       # has git/apt/python3/curl). The old `docker` backend spawned a sibling
       # container per command and needs a Docker daemon in-container -> we run under
@@ -176,6 +212,10 @@ lib.mkIf cfg.enable {
       # so no docker_volumes needed.
       terminal:
         backend: local
+        # Gateway/cron working dir (projects share, see volumes below).
+        cwd: /opt/data/projects
+        # Long jobs (nix-check build) run with background=true, see SOUL.md.
+        timeout: 300
       # MCP servers — stdio ones launched by Hermes as subprocesses inside this
       # container (uvx/uv/npx/python3 are all on PATH, Debian 13). Tools register
       # as mcp_<name>_<tool>. Edit + /reload-mcp in chat to pick up changes without
@@ -215,7 +255,7 @@ lib.mkIf cfg.enable {
 
     # Checking nixos-config changes
 
-    After editing /opt/data/projects/nixos-config, verify it with `nix-check <host> [eval|build]` (no nix in this container; it asks the host). `eval` is fast (drvPath only), `build` does a full build and can take long; default is `build`. Hosts: ${lib.concatStringsSep ", " nixEval.hosts} (macbook is aarch64 → `eval` only). Uncommitted/untracked files are included. Prints JSON: `success`, `stderr` (tail of log). One check at a time.
+    After editing /opt/data/projects/nixos-config, verify it with `nix-check <host> [eval|build]` (no nix in this container; it asks the host). `eval` is fast (drvPath only), `build` does a full build and can take long (up to ${toString (nixEval.timeout / 60)} min); default is `build`. Run `build` as a background terminal process (`background=true, notify_on_complete=true`) and continue or wait for the notification; check on it with process_manage (poll/log), never block the terminal on it. Hosts: ${lib.concatStringsSep ", " nixEval.hosts} (macbook is aarch64 → `eval` only). Uncommitted/untracked files are included. Prints JSON: `success`, `stderr` (tail of log). One check at a time.
   '';
 
   # Copy the sops-rendered config + SOUL.md into the writable data dir before the container starts.

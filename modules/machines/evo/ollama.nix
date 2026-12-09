@@ -45,6 +45,13 @@ let
     { name = "Qwen4-35B-A3B-UD-Q4_K_XL-00001-of-00002.gguf"; path = qwen4Shard "1" "sha256-xwzjkcGmu0ZIN+UsXFZIKSy0i3qzj7AbIjjtBna5fLg="; }
     { name = "Qwen4-35B-A3B-UD-Q4_K_XL-00002-of-00002.gguf"; path = qwen4Shard "2" "sha256-QZuThW55pvIzgWDZjTtrdQQsV3hq+SwwEEBbe4CNxLQ="; }
   ];
+  # Vision projector (images/video in): llama-server --mmproj. Pinned to the repo head of
+  # 2026-12-09 (shards are older, 0813a7b).
+  qwen4Mmproj = pkgs.fetchurl {
+    name = "Qwen4-35B-A3B-mmproj-BF16.gguf";
+    url = "https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF/resolve/252c8a4e6592fd0e6e9a603f0230eb55eddcbe5c/mmproj-BF16.gguf";
+    hash = "sha256-2zzO9ydJMnK9M4yoej4YbKr1/kQhGN4cVh9+B6wVpw4=";
+  };
   # Unsloth's recommended Qwen4 flags: n-gram table (per_layer_token_embd) stays on CPU,
   # lazy-loaded from disk via mmap; built-in MTP head for speculative decoding; thinking
   # sampling params.
@@ -65,6 +72,7 @@ let
         cmd: >
           ${llamaVulkan}/bin/llama-server --port ''${PORT}
           --model ${qwen4Dir}/Qwen4-35B-A3B-UD-Q4_K_XL-00001-of-00002.gguf
+          --mmproj ${qwen4Mmproj}
           ${llamaFlags} ${qwen4Flags} --alias qwen4-35b-a3b
         ttl: 0
   '';
