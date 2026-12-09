@@ -245,6 +245,35 @@
           default = [ ];
           description = "Host 127.0.0.1 TCP ports reachable from the Hermes container (as 127.0.0.1:<port>). Everything else local/LAN is blocked.";
         };
+        pastaExtraArgs = lib.mkOption {
+          type = lib.types.listOf lib.types.str;
+          default = [ ];
+          internal = true;
+          description = "Extra pasta args (port forwards into the Hermes netns), set by other Hermes modules.";
+        };
+        web = {
+          enable = lib.mkEnableOption "LAN access to web servers Hermes starts in its container (nginx, basic auth except noAuthFrom)";
+          from = lib.mkOption {
+            type = lib.types.port;
+            default = 8400;
+            description = "First port of the range; LAN port N reaches the container's port N.";
+          };
+          to = lib.mkOption {
+            type = lib.types.port;
+            default = 8419;
+            description = "Last port of the range.";
+          };
+          noAuthFrom = lib.mkOption {
+            type = lib.types.listOf lib.types.str;
+            default = [ ];
+            description = "IPv4 addresses/CIDRs let through without basic auth; everyone else must log in.";
+          };
+          htpasswdSecret = lib.mkOption {
+            type = lib.types.str;
+            default = "comfyui-htpasswd";
+            description = "sops secret (htpasswd line) for basic auth; default shares ComfyUI's login.";
+          };
+        };
       };
       nixEval = {
         enable = lib.mkOption {

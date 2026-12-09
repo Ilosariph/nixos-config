@@ -34,6 +34,7 @@ let
   pastaArgs = [ "--config-net" "-4" "-f" "-q"
     "-t" "9119" # dashboard, inbound from the LAN
   ] ++ lib.concatMap (p: [ "-T" (toString p) ]) hostPorts
+    ++ cfg.pastaExtraArgs
     ++ [ "--" "${pkgs.coreutils}/bin/sleep" "infinity" ];
   # Root, after pasta started: wait for its sleep child + configured tap, then pin the netns.
   pinNetns = pkgs.writeShellScript "hermes-netns-pin" ''

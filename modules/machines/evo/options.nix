@@ -25,6 +25,11 @@ in
   dotfiles.services.hermes.userns.enable = true;
   dotfiles.services.hermes.calendar.enable = true;
   dotfiles.services.hermes.approvals.enable = true;
+  # LAN web servers from the Hermes container: mainpc without login, rest basic auth.
+  dotfiles.services.hermes.web = {
+    enable = true;
+    noAuthFrom = [ config.dotfiles.private.hosts.mainpc ];
+  };
   dotfiles.services.nixEval.enable = true;
   dotfiles.services.pullSwitch.enable = true;
   dotfiles.services.backup.enable = true;
