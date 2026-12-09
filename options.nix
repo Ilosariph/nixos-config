@@ -239,6 +239,41 @@
         githubProxy.enable = lib.mkEnableOption "fetch-only GitHub proxy for Hermes (token held by the proxy, push refused)";
         calendar.enable = lib.mkEnableOption "Google Calendar proxy for Hermes (credentials held by the proxy, attachments hidden)";
         approvals.enable = lib.mkEnableOption "Discord approval prompts for Hermes proxy writes to items it does not own";
+        siteDeploy = {
+          enable = lib.mkEnableOption "proxy letting Hermes replace allowlisted websites' content with a zip (webhooks held by the proxy)";
+          approve = lib.mkOption {
+            type = lib.types.bool;
+            default = true;
+            description = "Every deploy needs a Discord approval (needs hermes.approvals). Off: only checks + rate limit.";
+          };
+          maxBytes = lib.mkOption {
+            type = lib.types.int;
+            default = 25 * 1024 * 1024;
+            description = "Largest zip the proxy accepts.";
+          };
+          rateLimits = lib.mkOption {
+            type = lib.types.str;
+            default = "write:3:600,write:12:86400";
+            description = "Deploy attempts (kind:max:seconds) before all deploys pause; see hermes-approvals/rate_guard.py.";
+          };
+          sites = lib.mkOption {
+            type = lib.types.attrsOf (lib.types.submodule {
+              options = {
+                url = lib.mkOption {
+                  type = lib.types.str;
+                  description = "Public URL of the site (told to Hermes).";
+                };
+                description = lib.mkOption {
+                  type = lib.types.str;
+                  default = "";
+                  description = "One line for Hermes about the site.";
+                };
+              };
+            });
+            default = { };
+            description = "Sites Hermes may deploy to (set privately). Each needs sops secret hermes-site-<name>-webhook-url.";
+          };
+        };
         userns.enable = lib.mkEnableOption "user namespace for the Hermes container (container root != host root)";
         hostPorts = lib.mkOption {
           type = lib.types.listOf lib.types.port;
