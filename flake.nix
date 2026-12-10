@@ -3,10 +3,6 @@
 
   inputs = {
     nixpkgs.url = "github:nixos/nixpkgs/nixos-unstable";
-    # Temporary pin for musescore: broken in current nixos-unstable
-    # (makeCWrapper: Unknown argument --prefix LD_LIBRARY_PATH). Remove
-    # once fixed upstream.
-    nixpkgs-musescore.url = "github:nixos/nixpkgs/da5ad661ba4e5ef59ba743f0d112cbc30e474f32";
     flake-parts.url = "github:hercules-ci/flake-parts";
     import-tree.url = "github:vic/import-tree";
 

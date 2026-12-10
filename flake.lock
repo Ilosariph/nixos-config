@@ -474,22 +474,6 @@
         "type": "github"
       }
     },
-    "nixpkgs-musescore": {
-      "locked": {
-        "lastModified": 1778443072,
-        "narHash": "sha256-zi7/fsqM/kFdNuED//4WOCUtezGtKKqRNORjMvfwjnA=",
-        "owner": "nixos",
-        "repo": "nixpkgs",
-        "rev": "da5ad661ba4e5ef59ba743f0d112cbc30e474f32",
-        "type": "github"
-      },
-      "original": {
-        "owner": "nixos",
-        "repo": "nixpkgs",
-        "rev": "da5ad661ba4e5ef59ba743f0d112cbc30e474f32",
-        "type": "github"
-      }
-    },
     "nixpkgs-xr": {
       "inputs": {
         "flake-compat": "flake-compat_3",
@@ -625,7 +609,6 @@
         "nix-secrets": "nix-secrets",
         "nixos-aurora": "nixos-aurora",
         "nixpkgs": "nixpkgs",
-        "nixpkgs-musescore": "nixpkgs-musescore",
         "nixpkgs-xr": "nixpkgs-xr",
         "nixvim": "nixvim",
         "noctalia-shell": "noctalia-shell",
