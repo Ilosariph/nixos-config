@@ -100,6 +100,9 @@ in
   dotfiles.direnv.shells = [{
     dir = "comfyui";
     shellFile = ../../../shells/comfyui-rocm-gfx1151.nix;
+  } {
+    dir = "magenta-rt";
+    shellFile = ../../../shells/magenta-rt.nix;
   }];
 	dotfiles.network = {
 		hostname = "evo";
