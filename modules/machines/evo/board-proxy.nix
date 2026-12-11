@@ -55,5 +55,6 @@ lib.mkIf config.dotfiles.services.hermes.enable {
     - Ideas Simon adds from his phone without a project land in project `inbox`. When asked to sort them: move each to the matching project (`update_item` id=… project=<slug>), or if it is a new project idea, create the project with `upsert_project` status=idea and move it there. Leave it in inbox if unsure and say why.
     - Deleting is not available: close items with `update_item` state=done or state=dropped.
     - Keep titles short (phone view); details go in `detail`.
+    - Free text (detail, meantime, summary, current_work, log) renders a markdown subset: `inline code`, fenced code blocks (``` on its own line; multi-line text is fine), **bold**, bare URLs. Put commands, paths, branch names and config in inline code, multi-line commands in a fenced block; plain numbered lines for steps.
   '';
 }
