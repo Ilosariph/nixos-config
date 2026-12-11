@@ -24,7 +24,7 @@
             remote="sha256:$remote"
             case "$local_digests" in
               *"$remote"*) ;;
-              *) printf '  %s: newer image in registry (%s)\n    %s pull %s && systemctl restart %s\n' \
+              *) printf '  %s: newer image in registry (%s)\n    sudo %s pull %s && sudo systemctl restart %s\n' \
                    ${name} "$img" ${oci.backend} "$img" "$unit" ;;
             esac
           else
@@ -33,7 +33,7 @@
           running=$(${cli} inspect --format '{{.Image}}' ${lib.escapeShellArg name} 2>/dev/null) || exit 0
           latest=$(${cli} image inspect --format '{{.Id}}' "$img" 2>/dev/null) || exit 0
           [ "''${running#sha256:}" = "''${latest#sha256:}" ] \
-            || printf '  %s: runs an older image than the pulled %s\n    systemctl restart %s\n' ${name} "$img" "$unit"
+            || printf '  %s: runs an older image than the pulled %s\n    sudo systemctl restart %s\n' ${name} "$img" "$unit"
         ) > "$_cuTmp/${name}" &
       '';
     in
