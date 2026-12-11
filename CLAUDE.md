@@ -40,6 +40,7 @@ Remote servers (evo, nucserver, vps) are deployed from mainpc with `./deploy.sh`
 ./deploy.sh .#vps          # Deploy vps (public IP from private.nix)
 ./deploy.sh --safe .#evo   # Cap build parallelism for RAM-heavy from-source builds
 ./deploy.sh all            # All deploy nodes: build together, sign, deploy one by one, stop at first failure
+./deploy.sh --local-private .#nucserver  # Use the ./nix-private checkout as on disk (also --local-secrets), no lock bump
 ```
 
 To add a machine as a deploy target, set `dotfiles.deploy.target.enable = true` in its options.nix. The hostname is auto-derived from `dotfiles.network.staticIP` or `dotfiles.network.hostname`; set `dotfiles.deploy.target.hostname` explicitly if neither is set.

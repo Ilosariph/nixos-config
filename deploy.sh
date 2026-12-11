@@ -5,20 +5,30 @@ SIGNING_KEY="/run/secrets/mainpc-nix-signing-key"
 GCROOTS=/nix/var/nix/gcroots/deploy
 
 usage() {
-  echo "Usage: $0 [--safe] <deploy-target|all> [deploy-rs args...]"
+  echo "Usage: $0 [--safe] [--local-secrets] [--local-private] <deploy-target|all> [deploy-rs args...]"
   echo "  e.g. $0 .#evo"
   echo "  all     every deploy-rs node (flake .#deploy.nodes): build all closures"
   echo "          at once, sign, then deploy one host at a time, stop at the first failure"
   echo "  --safe  cap build parallelism (--max-jobs 4 --cores 8), for large from-source"
   echo "          builds (onnxruntime, duckdb, ...) that exhaust RAM with the defaults"
+  echo "  --local-secrets  build against the nix-secrets clone (\$NIX_SECRETS_DIR, default"
+  echo "                   ~/nix-secrets) as on disk instead of the locked input"
+  echo "  --local-private  same for the ./nix-private submodule checkout; flake.lock untouched"
   exit 1
 }
 
 BUILD_ARGS=()
+# Input overrides: used for our own eval/build and passed on to deploy-rs, so it
+# deploys the same (signed) closure.
+OVERRIDE_ARGS=()
 ARGS=()
 for a in "$@"; do
   if [[ "$a" == "--safe" ]]; then
     BUILD_ARGS=(--max-jobs 4 --cores 8)
+  elif [[ "$a" == "--local-secrets" ]]; then
+    OVERRIDE_ARGS+=(--override-input nix-secrets "path:${NIX_SECRETS_DIR:-$HOME/nix-secrets}")
+  elif [[ "$a" == "--local-private" ]]; then
+    OVERRIDE_ARGS+=(--override-input nix-private "path:$(dirname "$(realpath "$0")")/nix-private")
   else
     ARGS+=("$a")
   fi
@@ -32,7 +42,7 @@ shift
 
 if [[ "$TARGET" == all ]]; then
   FLAKE_URL="."
-  NODE_LIST=$(nix eval --raw "${FLAKE_URL}#deploy.nodes" \
+  NODE_LIST=$(nix eval --raw "${FLAKE_URL}#deploy.nodes" "${OVERRIDE_ARGS[@]}" \
     --apply 'n: builtins.concatStringsSep "\n" (builtins.attrNames n)')
   mapfile -t NODES <<< "$NODE_LIST"
   [[ -z "$NODE_LIST" ]] && { echo "No deploy nodes found." >&2; exit 1; }
@@ -53,11 +63,11 @@ done
 
 echo "Building closures for: ${NODES[*]}..."
 # One nix build for all nodes: shared deps build once, in parallel.
-BUILT=$(nix build "${ATTRS[@]}" "${BUILD_ARGS[@]}" --no-link --print-out-paths)
+BUILT=$(nix build "${ATTRS[@]}" "${BUILD_ARGS[@]}" "${OVERRIDE_ARGS[@]}" --no-link --print-out-paths)
 # Map node → toplevel by evaluating each path (build output order isn't a contract).
 TOPLEVELS=()
 for a in "${ATTRS[@]}"; do
-  p=$(nix eval --raw "${a}.outPath")
+  p=$(nix eval --raw "${a}.outPath" "${OVERRIDE_ARGS[@]}")
   grep -qxF "$p" <<< "$BUILT" || { echo "Built paths don't include $p ($a)." >&2; exit 1; }
   TOPLEVELS+=("$p")
 done
@@ -71,9 +81,17 @@ fi
 echo "Signing store paths..."
 sudo nix store sign --key-file "$SIGNING_KEY" --recursive "${TOPLEVELS[@]}"
 
+# deploy-rs takes extra nix args after `--` (for both its eval and build); append
+# the overrides there, after any the caller already passed.
+DEPLOY_ARGS=("$@")
+if ((${#OVERRIDE_ARGS[@]})); then
+  [[ " $* " == *" -- "* ]] || DEPLOY_ARGS+=(--)
+  DEPLOY_ARGS+=("${OVERRIDE_ARGS[@]}")
+fi
+
 for n in "${NODES[@]}"; do
   echo "Deploying ${FLAKE_URL}#${n}..."
-  if ! deploy "${FLAKE_URL}#${n}" "$@"; then
+  if ! deploy "${FLAKE_URL}#${n}" "${DEPLOY_ARGS[@]+"${DEPLOY_ARGS[@]}"}"; then
     echo "Deploy of ${n} failed; stopping (remaining: skipped)." >&2
     exit 1
   fi
