@@ -1,8 +1,26 @@
 { ... }: {
   flake.nixosModules.git = { config, lib, pkgs, ... }: {
+    # gnome-keyring pulls in gcr-ssh-agent, whose socket unit sets SSH_AUTH_SOCK in
+    # the systemd user env and so overrides the bitwarden/1password socket.
+    services.gnome.gcr-ssh-agent.enable = lib.mkIf (config.dotfiles.programs.sshAgent != "none") false;
+
     home-manager.users.${config.dotfiles.user.name} = { lib, pkgs, osConfig, ... }:
       let
-        onePassPath = "~/.1password/agent.sock";
+        agent = osConfig.dotfiles.programs.sshAgent;
+        agentSock = {
+          bitwarden = ".bitwarden-ssh-agent.sock";
+          "1password" = ".1password/agent.sock";
+        }.${agent} or null;
+        identityAgent = lib.mkIf (agentSock != null) "~/${agentSock}";
+        # ssh-keygen signs via the agent (git passes -U for literal keys); pin the
+        # socket so signing works even where SSH_AUTH_SOCK points elsewhere.
+        bwSshSign = pkgs.writeShellScript "bw-ssh-sign" ''
+          SSH_AUTH_SOCK="$HOME/${agentSock}" exec ${pkgs.openssh}/bin/ssh-keygen "$@"
+        '';
+        signProgram = {
+          bitwarden = "${bwSshSign}";
+          "1password" = lib.getExe' pkgs._1password-gui "op-ssh-sign";
+        }.${agent} or null;
         priv = osConfig.dotfiles.private;
         # Host alias -> public keys ssh may offer there (IdentitiesOnly). Servers
         # default to the keys they authorize; private.nix ssh.pinnedKeys adds/overrides
@@ -18,6 +36,9 @@
         pubPath = host: i: ".ssh/pinned/${host}-${toString i}.pub";
         identityFiles = host: lib.imap0 (i: _: "~/${pubPath host i}") pinned.${host};
       in {
+        home.sessionVariables = lib.mkIf (agentSock != null) { SSH_AUTH_SOCK = "$HOME/${agentSock}"; };
+        systemd.user.sessionVariables = lib.mkIf (agentSock != null) { SSH_AUTH_SOCK = "%h/${agentSock}"; };
+
         home.file = lib.listToAttrs (lib.concatLists (lib.mapAttrsToList (host: ks:
           lib.imap0 (i: k: lib.nameValuePair (pubPath host i) { text = "${k}\n"; }) ks) pinned));
 
@@ -37,7 +58,7 @@
               HashKnownHosts = false;
               ControlMaster = "no";
               ControlPersist = "no";
-              IdentityAgent = lib.mkIf osConfig.dotfiles.programs._1password.sshAgent onePassPath;
+              IdentityAgent = identityAgent;
             } // lib.optionalAttrs (pinned ? nucserver) {
               IdentityFile = identityFiles "nucserver";
               IdentitiesOnly = true;
@@ -51,7 +72,7 @@
               HashKnownHosts = false;
               ControlMaster = "no";
               ControlPersist = "no";
-              IdentityAgent = lib.mkIf osConfig.dotfiles.programs._1password.sshAgent onePassPath;
+              IdentityAgent = identityAgent;
             };
           };
         };
@@ -63,8 +84,9 @@
             gpg = {
               format = "ssh";
             };
-            "gpg \"ssh\"" = {
-              program = "${lib.getExe' pkgs._1password-gui "op-ssh-sign"}";
+            # "none" (servers): git's default ssh-keygen + forwarded agent
+            "gpg \"ssh\"" = lib.mkIf (signProgram != null) {
+              program = signProgram;
             };
             commit = {
               gpgsign = true;

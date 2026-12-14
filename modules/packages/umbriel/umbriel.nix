@@ -96,7 +96,8 @@
           baseAutostart =
             # noctalia daemon is started by its systemd user service (programs.noctalia.systemd.enable)
             lib.optionals (statusbar == "waybar") [ "waybar" ]
-            ++ lib.optionals osConfig.dotfiles.programs._1password.enable [ "1password --silent" ];
+            ++ lib.optionals osConfig.dotfiles.programs._1password.enable [ "1password --silent" ]
+            ++ lib.optionals osConfig.dotfiles.programs.bitwarden.enable [ "bitwarden" ];
 
           autostart = baseAutostart ++ cfg.execOnce;
 

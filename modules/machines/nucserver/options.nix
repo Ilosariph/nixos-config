@@ -12,7 +12,7 @@ in
   dotfiles.kernel = "stable";
   dotfiles.bootloader.type = "grub";
   dotfiles.bootloader.grubDevice = "/dev/nvme0n1";
-  dotfiles.programs._1password.sshAgent = false;
+  dotfiles.programs.sshAgent = "none";
   dotfiles.services.ssh.enable = true;
   dotfiles.services.heartbeat = {
     enable = true;

@@ -5,7 +5,7 @@
   dotfiles.kernel = "stable";
   dotfiles.bootloader.type = "grub";
   dotfiles.bootloader.grubDevice = "/dev/nvme0n1";
-  dotfiles.programs._1password.sshAgent = false;
+  dotfiles.programs.sshAgent = "none";
   dotfiles.services.ssh.enable = true;
   dotfiles.services.ssh.authorizedKeys = config.dotfiles.private.ssh.authorizedKeys;
   dotfiles.services.fail2ban.enable = true;

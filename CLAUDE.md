@@ -139,6 +139,7 @@ Each aspect in `modules/packages/<aspect>/<aspect>.nix` is a **flake-parts modul
 │       ├── nh/nh.nix                # nh CLI helper + weekly GC
 │       ├── neovim/neovim.nix        # nixvim (LSP: pyright/ruff, nixd, lua_ls; theme: tokyonight-night)
 │       ├── 1password/1password.nix
+│       ├── bitwarden/bitwarden.nix  # Bitwarden desktop (SSH agent: dotfiles.programs.sshAgent)
 │       ├── home-base/home-base.nix  # Sets home.username/homeDirectory/stateVersion
 │       ├── kitty/kitty.nix
 │       ├── fish/fish.nix
@@ -195,6 +196,7 @@ Machine-specific settings are defined via custom `dotfiles.*` options in `option
   - Utilities: `udiskie`, `plezy` (default `desktop.enable`)
   - Specialized: `vr`, `steam`, `thonny`, `blog`, `yeetmouse`, `motorizedFaders`, `gnirehtet` (default false)
   - Desktop GUI programs (kitty, mpv, yazi, zed, swappy, orca-slicer) have no per-program flag — they install whenever `desktop.enable` is set (yazi installs everywhere, it's a TUI)
+- **`dotfiles.programs.sshAgent`**: `"bitwarden"` (default), `"1password"` or `"none"` (servers, forwarded agent) — ssh IdentityAgent, `SSH_AUTH_SOCK`, git signing (`modules/packages/git/git.nix`)
 - **`dotfiles.vpn`**: Enable/disable, WireGuard account list
 - **`dotfiles.bluetooth.enable`**
 - **`dotfiles.bootloader`**: `"systemd"` (default) or `"grub"`

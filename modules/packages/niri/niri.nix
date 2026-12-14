@@ -87,7 +87,8 @@
             # noctalia daemon is started by its systemd user service (programs.noctalia.systemd.enable)
             (if osConfig.dotfiles.windowManager.statusbar == "waybar" then [ [ "waybar" ] ]
             else [])
-            ++ lib.optionals osConfig.dotfiles.programs._1password.enable [ [ "1password" "--silent" ] ];
+            ++ lib.optionals osConfig.dotfiles.programs._1password.enable [ [ "1password" "--silent" ] ]
+            ++ lib.optionals osConfig.dotfiles.programs.bitwarden.enable [ [ "bitwarden" ] ];
 
           allSpawnCommands = baseSpawnCommands ++ map (s: lib.splitString " " s) cfg.execOnce;
 

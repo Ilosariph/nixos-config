@@ -10,7 +10,7 @@ in
   dotfiles.deploy.target.trustedPublicKeys = [ config.dotfiles.private.nix.mainpcSigningPublicKey ];
   dotfiles.kernel = "default";
   dotfiles.bootloader.type = "systemd";
-  dotfiles.programs._1password.sshAgent = false;
+  dotfiles.programs.sshAgent = "none";
   dotfiles.services.ssh.enable = true;
   dotfiles.services.heartbeat = {
     enable = true;

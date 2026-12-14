@@ -597,11 +597,16 @@
           default = config.dotfiles.desktop.enable;
           description = "Enable 1Password CLI and GUI integration.";
         };
-        sshAgent = lib.mkOption {
-          type = lib.types.bool;
-          default = true;
-          description = "Use 1Password SSH agent. Set to false on servers to use forwarded agent.";
-        };
+      };
+      bitwarden.enable = lib.mkOption {
+        type = lib.types.bool;
+        default = config.dotfiles.desktop.enable;
+        description = "Enable Bitwarden desktop app (incl. its SSH agent).";
+      };
+      sshAgent = lib.mkOption {
+        type = lib.types.enum [ "bitwarden" "1password" "none" ];
+        default = "bitwarden";
+        description = "SSH agent for ssh IdentityAgent, SSH_AUTH_SOCK and git signing. \"none\" on servers to use the forwarded agent.";
       };
       docker = {
         enable = lib.mkOption {
