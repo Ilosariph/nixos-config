@@ -18,6 +18,13 @@
 
   systemd.services.fancontrol.enable = true;
 
+  # USB gadget link: NM "pi-usb" shares IPv4 (DHCP/DNS) on usb0; mDNS for .local
+  networking.firewall.trustedInterfaces = [ "usb0" ];
+  services.avahi = {
+    enable = true;
+    nssmdns4 = true;
+  };
+
   environment.systemPackages = with pkgs; [
 		qmk
 		qmk_hid
