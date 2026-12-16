@@ -6,13 +6,14 @@
 # and injects it; Hermes uses http://127.0.0.1:${port}/mcp with no credentials
 # (registered in ./hermes.nix mcp_servers → tools mcp_board_*).
 #   - bound to 127.0.0.1, not opened in the firewall -> evo-local only (hermes is --network=host)
-#   - delete tools are hidden + refused: Hermes closes items with state=dropped instead
+#   - delete tools pass through: the board holds every delete from MCP_TOKEN (= this proxy) until
+#     Simon confirms it on the dashboard (/pending); BOARD_DENY_TOOLS can still hide tools
 #
 # Host: config.dotfiles.private.domains.projectsBoard (private.nix).
 # Secret (sops, hosts/evo.yaml): projects-board-mcp-token (the board's MCP_TOKEN).
 let
   port = 9123;
-  deny = [ "delete_project" "delete_item" ];
+  deny = [ ];
 in
 lib.mkIf config.dotfiles.services.hermes.enable {
   # Reachable from the Hermes container as 127.0.0.1:${toString port} (./hermes.nix).
@@ -53,7 +54,7 @@ lib.mkIf config.dotfiles.services.hermes.enable {
 
     Simon's projects board (parallel hardware/software projects, shown on his phone) is available as MCP tools `mcp_board_*`. Model: projects (status, summary, current_work, progress) with items of kind todo (action for Simon), blocker (waiting on delivery/measurement/decision/person, with `meantime` work), next (planned step), idea; plus a dated log. Start with `overview`.
     - Ideas Simon adds from his phone without a project land in project `inbox`. When asked to sort them: move each to the matching project (`update_item` id=… project=<slug>), or if it is a new project idea, create the project with `upsert_project` status=idea and move it there. Leave it in inbox if unsure and say why.
-    - Deleting is not available: close items with `update_item` state=done or state=dropped.
+    - Prefer closing items (`update_item` state=done or state=dropped) over deleting. `delete_item` / `delete_project` never delete right away: they answer "held for confirmation" and Simon confirms on the dashboard (/pending). Writes over the rate limit answer "held for approval" (not done, no result, no new ids). In both cases: don't retry, stop writing, tell Simon.
     - Keep titles short (phone view); details go in `detail`.
     - Free text (detail, meantime, summary, current_work, log) renders a markdown subset: `inline code`, fenced code blocks (``` on its own line; multi-line text is fine), **bold**, bare URLs. Put commands, paths, branch names and config in inline code, multi-line commands in a fenced block; plain numbered lines for steps.
   '';
