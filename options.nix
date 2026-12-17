@@ -704,6 +704,13 @@
             description = "Enable PrusaSlicer 3D print slicer.";
           };
         };
+        build123d = {
+          enable = lib.mkOption {
+            type = lib.types.bool;
+            default = false;
+            description = "Enable build123d-mcp (Python CAD MCP server for Claude Code, via uv); pair with shells/build123d.nix devshell.";
+          };
+        };
       };
 
       # Specialized

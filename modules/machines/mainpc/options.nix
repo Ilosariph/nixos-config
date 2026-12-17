@@ -34,6 +34,7 @@
   dotfiles.programs.cad.freecad.enable = true;
   dotfiles.programs.cad.openscad.enable = true;
   dotfiles.programs.cad.prusa-slicer.enable = true;
+  dotfiles.programs.cad.build123d.enable = true;
   dotfiles.programs.thonny.enable = true;
   dotfiles.programs.blog.enable = true;
   dotfiles.programs.yeetmouse.enable = true;
@@ -119,6 +120,10 @@
     {
       dir = "Projects/comfyui-img-finder";
       shellFile = shellsDir + "/comfyui-img-finder.nix";
+    }
+    {
+      dir = "Projects/desk-pc";
+      shellFile = shellsDir + "/build123d.nix";
     }
   ];
 
