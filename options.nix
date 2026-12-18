@@ -274,6 +274,52 @@
             description = "Sites Hermes may deploy to (set privately). Each needs sops secret hermes-site-<name>-webhook-url.";
           };
         };
+        mail = {
+          enable = lib.mkEnableOption "IMAP/SMTP proxy for Hermes: read-only mailbox access, sending to allowlisted recipients (password held by the proxy)";
+          address = lib.mkOption {
+            type = lib.types.str;
+            description = "The mailbox's address; From of every sent mail.";
+          };
+          user = lib.mkOption {
+            type = lib.types.str;
+            default = config.dotfiles.services.hermes.mail.address;
+            defaultText = lib.literalExpression "address";
+            description = "IMAP/SMTP login.";
+          };
+          imap = {
+            host = lib.mkOption { type = lib.types.str; description = "IMAP server (implicit TLS)."; };
+            port = lib.mkOption { type = lib.types.port; default = 993; description = "IMAP port (993 = TLS, 143 = STARTTLS)."; };
+          };
+          smtp = {
+            host = lib.mkOption { type = lib.types.str; description = "SMTP submission server."; };
+            port = lib.mkOption { type = lib.types.port; default = 465; description = "SMTP port (465 = TLS, 587 = STARTTLS)."; };
+          };
+          folders = lib.mkOption {
+            type = lib.types.listOf lib.types.str;
+            default = [ ];
+            description = "IMAP folders Hermes may read; empty = all.";
+          };
+          sentFolder = lib.mkOption {
+            type = lib.types.nullOr lib.types.str;
+            default = "Sent";
+            description = "Folder a copy of each sent mail is appended to (null: none, e.g. when the server keeps copies itself).";
+          };
+          sendTo = lib.mkOption {
+            type = lib.types.listOf lib.types.str;
+            default = [ ];
+            description = "Recipients Hermes may mail without asking (exact addresses, or `@domain`).";
+          };
+          approveOthers = lib.mkOption {
+            type = lib.types.bool;
+            default = true;
+            description = "Mail to any other recipient asks for a Discord approval (needs hermes.approvals). Off: refused.";
+          };
+          rateLimits = lib.mkOption {
+            type = lib.types.str;
+            default = "write:5:600,write:30:86400";
+            description = "Send attempts (kind:max:seconds) before all sending pauses; see hermes-approvals/rate_guard.py.";
+          };
+        };
         userns.enable = lib.mkEnableOption "user namespace for the Hermes container (container root != host root)";
         hostPorts = lib.mkOption {
           type = lib.types.listOf lib.types.port;
