@@ -103,6 +103,9 @@ in
   } {
     dir = "magenta-rt";
     shellFile = ../../../shells/magenta-rt.nix;
+  } {
+    dir = "ai-toolkit";
+    shellFile = ../../../shells/ai-toolkit-rocm-gfx1151.nix;
   }];
 	dotfiles.network = {
 		hostname = "evo";
