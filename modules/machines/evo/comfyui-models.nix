@@ -8,6 +8,7 @@ let
 
   aceStep = "https://huggingface.co/Comfy-Org/ace_step_1.5_ComfyUI_files/resolve/main";
   qwen21 = "https://huggingface.co/Comfy-Org/Qwen-Image-2.1/resolve/main";
+  hf = "https://huggingface.co";
 
   models = [
     # Music: ACE-Step 1.5 Turbo AIO (DiT + Qwen text encoders + VAE in one file).
@@ -28,6 +29,16 @@ let
     # instead of the separate turbo checkpoint so character LoRAs (trained on base)
     # stack on it.
     { dir = "loras"; file = "qwen_image_2.1_turbo_lora_avg_rank_178_bf16.safetensors"; url = "${qwen21}/loras/qwen_image_2.1_turbo_lora_avg_rank_178_bf16.safetensors"; }
+
+    # Character LoRA datasets: template "1-Click Multiple Character Angles"
+    # (templates-1_click_multiple_character_angles-v1.0) renders one photo from many
+    # camera angles on Qwen-Image-Edit-2511 + fal's Multiple-Angles LoRA, 4-step
+    # Lightning. Exact files that template loads.
+    { dir = "diffusion_models"; file = "qwen_image_edit_2511_bf16.safetensors"; url = "${hf}/Comfy-Org/Qwen-Image-Edit_ComfyUI/resolve/main/split_files/diffusion_models/qwen_image_edit_2511_bf16.safetensors"; }
+    { dir = "text_encoders"; file = "qwen_2.5_vl_7b_fp8_scaled.safetensors"; url = "${hf}/Comfy-Org/HunyuanVideo_1.5_repackaged/resolve/main/split_files/text_encoders/qwen_2.5_vl_7b_fp8_scaled.safetensors"; }
+    { dir = "vae"; file = "qwen_image_vae.safetensors"; url = "${hf}/Comfy-Org/Qwen-Image_ComfyUI/resolve/main/split_files/vae/qwen_image_vae.safetensors"; }
+    { dir = "loras"; file = "qwen-image-edit-2511-multiple-angles-lora.safetensors"; url = "${hf}/fal/Qwen-Image-Edit-2511-Multiple-Angles-LoRA/resolve/main/qwen-image-edit-2511-multiple-angles-lora.safetensors"; }
+    { dir = "loras"; file = "Qwen-Image-Edit-2511-Lightning-4steps-V1.0-bf16.safetensors"; url = "${hf}/lightx2v/Qwen-Image-Edit-2511-Lightning/resolve/main/Qwen-Image-Edit-2511-Lightning-4steps-V1.0-bf16.safetensors"; }
   ];
 
   fetch = m: ''
