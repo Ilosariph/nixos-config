@@ -26,6 +26,7 @@ in
     interface = "eth0";
     staticIP = "${vps.ipv4}/${toString (vps.prefixLength or 24)}";
     gateway = vps.gateway;
+    ntpServer = null;  # LAN-only Pi, unreachable from here
     nameservers = [
       "1.1.1.1"
       "2606:4700:4700::1111"

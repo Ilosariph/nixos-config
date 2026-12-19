@@ -1190,6 +1190,12 @@
         example = [ "nucserver" "evo" ];
         description = "Hosts from dotfiles.private.hosts to add to /etc/hosts, so e.g. http://nucserver:8080 resolves to its LAN IP.";
       };
+      ntpServer = lib.mkOption {
+        type = lib.types.nullOr lib.types.str;
+        default = config.dotfiles.private.hosts.ntpi or null;
+        defaultText = lib.literalExpression "private.hosts.ntpi";
+        description = "Preferred NTP server (GPS stratum-1 Pi on the LAN), tried before the NixOS pool servers; timesyncd falls back to the pool when it's unreachable. null = pool only.";
+      };
     };
   };
 }

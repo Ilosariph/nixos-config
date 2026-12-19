@@ -130,7 +130,7 @@
   dotfiles.network = {
     hostname = "simon-mainpc";
     interface = "eno1";
-    lanHosts = [ "nucserver" "evo" "vps" ];
+    lanHosts = [ "nucserver" "evo" "vps" "ntpi" ];
   };
 
   # smb-p: groups/smb-p.yaml (evo + mainpc). smb-scan: hosts/mainpc.yaml.
