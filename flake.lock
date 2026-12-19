@@ -378,10 +378,10 @@
         "vid-viewer": "vid-viewer"
       },
       "locked": {
-        "lastModified": 1797285349,
-        "narHash": "sha256-NZu2GGOa8tbsIDguFh60J7DHA6I9ucz4YNEuQD5D6bQ=",
+        "lastModified": 1797703577,
+        "narHash": "sha256-NgxigaM9RDdowYIbzRM6QXgNPcOAt+x3vdzXjYr//4I=",
         "ref": "main",
-        "rev": "b455c04af6319fcafda9207eacbf21c060048624",
+        "rev": "f3d85f8e0c204d24432101fe326d9e7630c27ceb",
         "shallow": true,
         "type": "git",
         "url": "ssh://git@github.com/Ilosariph/nix-private.git"
@@ -396,10 +396,10 @@
     "nix-secrets": {
       "flake": false,
       "locked": {
-        "lastModified": 1796854857,
-        "narHash": "sha256-cX9FLrTrspeRm323xDYyHejlW1/I0uIhshnSyBbiIBc=",
+        "lastModified": 1797703469,
+        "narHash": "sha256-u1coYa0SHXCmdqrKI/0SHAf5tDz6nPadIZEuAruHCqM=",
         "ref": "main",
-        "rev": "5cb5faddc56cac950e66d8c12e667ead71fd3dcf",
+        "rev": "fae5390795a60229f7f592c19cfe211d4d6e9124",
         "shallow": true,
         "type": "git",
         "url": "ssh://git@github.com/Ilosariph/nix-secrets.git"
