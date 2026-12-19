@@ -23,6 +23,7 @@ in
   # sshd is covered by CrowdSec (crowdsec.nix).
   dotfiles.services.fail2ban.enable = false;
   dotfiles.services.pullSwitch.enable = true;
+  dotfiles.services.pullSwitch.extraDeployKeys.nix-private = "nix-private-deploy-key";
   dotfiles.services.pangolinNewt = {
     enable = true;
     endpoint = "https://${config.dotfiles.private.domains.pangolin}";
