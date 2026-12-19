@@ -38,6 +38,7 @@
           services.comfyui.packageSet.rocm72 = lib.mkForce (import "${src}/nix/packages.nix" {
             inherit pkgs lib versions;
             gpuSupport = "rocm";
+            comfyuiSrc = src.inputs.comfyui;
             pythonOverrides = lib.composeExtensions upstream dropFlydsl;
           }).default;
         })
