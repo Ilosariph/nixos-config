@@ -1184,6 +1184,10 @@
         defaultText = lib.literalExpression "[ private.lan.nas private.lan.nasV6 <cloudflare v4/v6> ]";
         description = "DNS nameservers.";
       };
+      resolved = lib.mkEnableOption ''
+        systemd-resolved as local caching stub resolver for `nameservers`. For roaming
+        machines: it skips an unreachable server (the LAN NAS off the home network) and
+        sticks to the next one, instead of glibc waiting out the timeout on every lookup'';
       lanHosts = lib.mkOption {
         type = lib.types.listOf lib.types.str;
         default = [ ];

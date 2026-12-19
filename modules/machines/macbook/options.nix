@@ -12,6 +12,8 @@
   dotfiles.desktop.enable = true;
   # Static /etc/hosts entries: off the home LAN these just fail to connect.
   dotfiles.network.lanHosts = [ "nucserver" "evo" "vps" "ntpi" ];
+  # Off the home LAN the NAS (first nameserver) times out on every lookup.
+  dotfiles.network.resolved = true;
   dotfiles.programs.tmux.enable = false;
   dotfiles.programs.gnirehtet.enable = true;
   dotfiles.programs.cad.kicad.enable = true;

@@ -1,5 +1,5 @@
 { ... }: {
-  flake.nixosModules.network = { config, lib, options, ... }:
+  flake.nixosModules.network = { config, lib, options, pkgs, ... }:
     let
       cfg = config.dotfiles.network;
       hasStaticIP = cfg.staticIP != null && cfg.interface != null;
@@ -9,7 +9,8 @@
       networking = {
         hostName = if cfg.hostname != null then cfg.hostname else "nixos";
         networkmanager.enable = true;
-        networkmanager.dns = "none";
+        # Also with resolved: only `nameservers` (NAS first), no DHCP/router DNS.
+        networkmanager.dns = lib.mkForce "none";
         nameservers = cfg.nameservers;
         hosts = lib.listToAttrs (map (h: lib.nameValuePair config.dotfiles.private.hosts.${h} [ h ]) cfg.lanHosts);
         # IP, not hostname: works without /etc/hosts or DNS.
@@ -28,5 +29,17 @@
         };
       };
       services.dnsmasq.resolveLocalQueries = false;
+      services.resolved.enable = cfg.resolved;
+      # resolved sticks to whichever server last worked: after roaming it would keep
+      # using 1.1.1.1 at home and bypass pihole. Restart on connect so every network
+      # starts again at the first nameserver (NAS).
+      networking.networkmanager.dispatcherScripts = lib.mkIf cfg.resolved [{
+        type = "basic";
+        source = pkgs.writeShellScript "resolved-reset-on-up" ''
+          case "$2" in
+            up|vpn-up|dhcp4-change|dhcp6-change) systemctl restart systemd-resolved.service ;;
+          esac
+        '';
+      }];
     };
 }
