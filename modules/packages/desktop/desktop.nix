@@ -74,7 +74,7 @@
         gimp
         libreoffice
         obsidian
-        jetbrains.pycharm
+        pycharm
 
         github-desktop
 

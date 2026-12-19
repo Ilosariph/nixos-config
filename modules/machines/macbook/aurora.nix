@@ -65,7 +65,7 @@ in
           # mesa: the Aurora kernel's GPU driver is named "aurora" (display is
           # a separate apple-drm card); stock Asahi mesa doesn't bind to it,
           # so compositors get no GPU.
-          (pick [ "linux-asahi" "aurora-bindgen" "m1n1" "uboot-asahi" "mesa" "aurora-rusticl" ])
+          (pick [ "linux-asahi" "aurora-bindgen" "aurora-apfs-engine" "m1n1" "uboot-asahi" "mesa" "aurora-rusticl" ])
           # mesa's asahi test agx3_gen1_scs_sweep hits meson's 30s timeout
           # when built next to the kernel; 18 min of mesa lost each time.
           (final: prev: { mesa = prev.mesa.overrideAttrs { doCheck = false; }; })
@@ -108,7 +108,7 @@ in
     (lib.mkIf (cfg.enable && cfg.touchId.enable) (lib.mkMerge [
       {
         nixpkgs.overlays = lib.mkAfter [
-          (pick [ "aurora-sep" "aurora-touchid-rearm" "aurora-xart" "aurora-sep-sk" "libfprint" "fprintd" ])
+          (pick [ "aurora-sep" "aurora-sep-host-state" "aurora-touchid-rearm" "aurora-xart" "aurora-sep-sk" "libfprint" "fprintd" ])
           # aurora-touchid-setup carves the FSCl calibration from the raw iSC,
           # which breaks when its APFS extents aren't contiguous (J293: SEP
           # refuses it, 0x1c). Prefer the Hardware volume's FSCl-<serial> record.
