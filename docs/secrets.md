@@ -265,6 +265,7 @@ Expected shape (all keys used by this repo):
     vikunja = "tasks.example.com";   # evo API proxy for Hermes (reads + Hermes-labelled task writes)
   };
   ssh.authorizedKeys = [ "ssh-ed25519 AAAA... simon@mainpc" ];  # servers
+  ssh.port = 2222;                                             # servers' sshd (default 22)
   nix.mainpcSigningPublicKey = "mainpc:base64=";               # evo trusts it
   hermes = {
     discordAllowedUsers = "123,456";
