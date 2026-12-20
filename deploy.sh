@@ -89,9 +89,28 @@ if ((${#OVERRIDE_ARGS[@]})); then
   DEPLOY_ARGS+=("${OVERRIDE_ARGS[@]}")
 fi
 
+# A host still on a config from before an ssh port change only listens on 22:
+# deploy that one over 22 (the new config keeps 22 open while keepPort22 is set,
+# so magic rollback's reconnect works too). Skipped if the caller set --ssh-opts.
+port_open() { timeout 5 bash -c "exec 3<>/dev/tcp/$1/$2" 2>/dev/null; }
+
 for n in "${NODES[@]}"; do
   echo "Deploying ${FLAKE_URL}#${n}..."
-  if ! deploy "${FLAKE_URL}#${n}" "${DEPLOY_ARGS[@]+"${DEPLOY_ARGS[@]}"}"; then
+  NODE_ARGS=()
+  if [[ " $* " != *" --ssh-opts"* ]]; then
+    host=$(nix eval --raw "${FLAKE_URL}#deploy.nodes.${n}.hostname" "${OVERRIDE_ARGS[@]}")
+    port=$(nix eval --raw "${FLAKE_URL}#deploy.nodes.${n}.sshOpts" "${OVERRIDE_ARGS[@]}" \
+      --apply 'o: if builtins.length o == 2 then builtins.elemAt o 1 else "22"')
+    if [[ "$port" != 22 ]] && ! port_open "$host" "$port"; then
+      if port_open "$host" 22; then
+        echo "${n}: ssh port ${port} closed, 22 open: deploying over 22 (old config)."
+        NODE_ARGS=(--ssh-opts "-p 22")
+      else
+        echo "${n}: neither ssh port ${port} nor 22 reachable on ${host}." >&2
+      fi
+    fi
+  fi
+  if ! deploy "${FLAKE_URL}#${n}" "${NODE_ARGS[@]+"${NODE_ARGS[@]}"}" "${DEPLOY_ARGS[@]+"${DEPLOY_ARGS[@]}"}"; then
     echo "Deploy of ${n} failed; stopping (remaining: skipped)." >&2
     exit 1
   fi

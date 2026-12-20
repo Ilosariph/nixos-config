@@ -45,6 +45,8 @@ Remote servers (evo, nucserver, vps) are deployed from mainpc with `./deploy.sh`
 
 To add a machine as a deploy target, set `dotfiles.deploy.target.enable = true` in its options.nix. The hostname is auto-derived from `dotfiles.network.staticIP` or `dotfiles.network.hostname`; set `dotfiles.deploy.target.hostname` explicitly if neither is set.
 
+SSH port: `ssh.port` in private.nix → `dotfiles.services.ssh.port` (sshd, firewall, fail2ban, deploy-rs `sshOpts`, ssh client `Port` + `HostKeyAlias` for the servers). `dotfiles.services.ssh.keepPort22` (default true) keeps 22 open too while moving; deploy.sh falls back to 22 when a host doesn't answer on the new port yet. Set it false only after every server answers on the new port.
+
 The `deploy` binary (called by `deploy.sh`) is installed on mainpc via `dotfiles.deploy.deployer.installTool = true`.
 
 ### On-host pull + switch (pull-switch)
