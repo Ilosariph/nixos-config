@@ -510,7 +510,7 @@
 
         # Null sinks + their loopbacks, plus the effects-bus filter-chains when any sink
         # routes through effects. Loopback playback nodes show up as individual streams in
-        # volume mixers (pavucontrol, StreamController) so each virtual sink has its own level.
+        # volume mixers (pavucontrol, OpenDeck) so each virtual sink has its own level.
         services.pipewire.extraConfig.pipewire."10-virtual-sinks" = {
           "context.objects" =
             (map mkNullSink cfg.sinks)
@@ -579,7 +579,7 @@
         ];
 
         # Expose the configurable volume ceiling through the PulseAudio compat layer.
-        # StreamController and pactl honour this limit when setting sink volumes.
+        # OpenDeck and pactl honour this limit when setting sink volumes.
         # Default is 1.0 (100%); set dotfiles.audio.volumeLimit = 1.5 for 150%.
         services.pipewire.extraConfig.pipewire-pulse."10-volume-limit" = {
           "stream.properties"."volume.limit" = cfg.volumeLimit;

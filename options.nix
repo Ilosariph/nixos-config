@@ -114,7 +114,7 @@
         sideMonitorApps = lib.mkOption {
           type = lib.types.listOf lib.types.str;
           default = [];
-          description = "App-id regexes that open on the rightmost monitor, next to StreamController (niri).";
+          description = "App-id regexes that open on the rightmost monitor, next to OpenDeck (niri).";
         };
       };
     };
@@ -733,6 +733,13 @@
           type = lib.types.listOf lib.types.path;
           default = [ ];
           description = "Extra CA certificates appended to OrcaSlicer's bundled printer.cer, so LAN printers with self-signed TLS (e.g. virtual printers) are trusted.";
+        };
+      };
+      opendeck = {
+        enable = lib.mkOption {
+          type = lib.types.bool;
+          default = false;
+          description = "Enable OpenDeck (Stream Deck software) with its udev rules.";
         };
       };
       steam = {

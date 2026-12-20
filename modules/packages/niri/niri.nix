@@ -377,7 +377,7 @@
               rightMonitor = (lib.last (map parseMonitorConfig cfg.monitors)).name;
             in ''
             window-rule {
-              match app-id="com.core447.StreamController"
+              match app-id="^opendeck$"
               ${lib.concatMapStrings (id: ''match app-id=r#"${id}"#
               '') cfg.sideMonitorApps}open-on-output "${rightMonitor}"
             }

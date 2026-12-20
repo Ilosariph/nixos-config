@@ -10,7 +10,7 @@ Generated from the `dotfiles.windowManager` options in
 | Shortcut | Umbriel behaviour |
 |----------|-------------------|
 | `Mod + Shift + /` | Umbriel keybind cheatsheet |
-| `Mod + F1` | Show/hide the "tools" scratchpad (StreamController opens there hidden) |
+| `Mod + F1` | Show/hide the "tools" scratchpad (OpenDeck opens there hidden) |
 | `Mod + Shift + F1` | Move focused window into / out of the "tools" scratchpad |
 | `Mod + T` | Stack focused window into the column to the left |
 | `Mod + Shift + T` | Expel window from column (or stack into column right) |

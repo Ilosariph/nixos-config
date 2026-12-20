@@ -260,7 +260,7 @@ Keys: hosts decrypt with a post-quantum age key (`age-keygen -pq`) at `/var/lib/
 - Aspect file: `modules/packages/umbriel/umbriel.nix`
 - Self-guarded: only activates when `dotfiles.windowManager.type == "umbriel"`
 - Uses nixpkgs `programs.umbriel` (session for greetd, xdg-desktop-portal-umbriel); Xwayland started on demand by Umbriel itself
-- `~/.config/umbriel/config.toml` generated from the same `dotfiles.windowManager` options as niri (monitors, keys, execOnce, window rules); "tools" is a scratchpad (StreamController opens hidden there, `Mod+F1` toggles, like Hyprland's old `special:tools`); keybinds mirror niri's
+- `~/.config/umbriel/config.toml` generated from the same `dotfiles.windowManager` options as niri (monitors, keys, execOnce, window rules); "tools" is a scratchpad (OpenDeck opens hidden there, `Mod+F1` toggles, like Hyprland's old `special:tools`); keybinds mirror niri's
 - Waybar uses `ext/workspaces` under Umbriel instead of `niri/workspaces`
 - Validate generated config: `umbriel validate`
 
