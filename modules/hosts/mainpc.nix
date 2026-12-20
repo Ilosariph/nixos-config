@@ -14,10 +14,8 @@
       inputs.nix-private.nixosModules.mainpc
       (inputs.import-tree ../machines/mainpc)
     ] ++ (builtins.attrValues config.flake.nixosModules) ++ [
-      ({ pkgs, ... }: {
-        services.udev.packages = [ pkgs.streamcontroller ];
-        home-manager.users.simon = { pkgs, config, ... }: {
-          home.packages = with pkgs; [ streamcontroller ];
+      ({ ... }: {
+        home-manager.users.simon = { config, ... }: {
           home.file.data = {
             source = config.lib.file.mkOutOfStoreSymlink "/data";
             target = "data";

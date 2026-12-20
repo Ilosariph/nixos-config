@@ -8,6 +8,7 @@
   dotfiles.programs.vr.enable = true;
   dotfiles.kernel = "gaming";
   dotfiles.programs.steam.enable = true;
+  dotfiles.programs.opendeck.enable = true;
   dotfiles.audio.routing = "pipewire-virtual";
   dotfiles.audio.outputSink = "alsa_output.usb-Focusrite_Scarlett_2i2_USB_Y8PC38G1576D2F-00.Direct__Direct__sink";
   dotfiles.audio.inputSource = "alsa_input.usb-Focusrite_Scarlett_2i2_USB_Y8PC38G1576D2F-00.Direct__Direct__source";
@@ -57,7 +58,7 @@
   };
   dotfiles.windowManager.keyboardLayout = "colemak";
   dotfiles.windowManager.settings.execOnce = [
-    "streamcontroller"
+    "opendeck --hide"
     "xrandr --output DP-3 --primary"
     "firefoxpwa site launch 0A780691B320CFD3145B39323E" # Projects Board PWA
   ];

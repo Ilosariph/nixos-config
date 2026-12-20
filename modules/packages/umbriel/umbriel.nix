@@ -165,7 +165,7 @@
             };
 
             # "tools" scratchpad, like Hyprland's special:tools workspace:
-            # StreamController opens hidden in it, Mod+F1 shows it on the
+            # OpenDeck windows open hidden in it, Mod+F1 shows it on the
             # focused output
             scratchpad = [ { name = "tools"; } ];
 
@@ -187,7 +187,7 @@
                 default_scrolling_extent = 1.0;
               }
               {
-                match.app_id = "^com\\.core447\\.StreamController$";
+                match.app_id = "^opendeck$";
                 default_scratchpad = "tools";
                 default_floating_size = { width = 0.8; height = 0.8; };
               }
