@@ -244,6 +244,7 @@ Keys: hosts decrypt with a post-quantum age key (`age-keygen -pq`) at `/var/lib/
 
 ### VPS
 - Public server: Pangolin/Gerbil/Traefik as nix-declared containers (`modules/machines/vps/pangolin.nix`), other stacks via docker compose in `/docker`, CrowdSec, restic backup; installed with nixos-anywhere + disko
+- SSH tarpit (endlessh-go, `tarpit.nix`) on 22 once `dotfiles.services.ssh.keepPort22 = false`; CrowdSec `vps/ssh-tarpit` bans on the 10th connection/~1h
 - Operation, pre-switch checklist and the Ubuntu → NixOS switch: `docs/vps.md`
 
 ### Mainpc
