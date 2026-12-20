@@ -33,8 +33,11 @@ let
     # Character LoRA datasets: template "1-Click Multiple Character Angles"
     # (templates-1_click_multiple_character_angles-v1.0) renders one photo from many
     # camera angles on Qwen-Image-Edit-2511 + fal's Multiple-Angles LoRA, 4-step
-    # Lightning. Exact files that template loads.
-    { dir = "diffusion_models"; file = "qwen_image_edit_2511_bf16.safetensors"; url = "${hf}/Comfy-Org/Qwen-Image-Edit_ComfyUI/resolve/main/split_files/diffusion_models/qwen_image_edit_2511_bf16.safetensors"; }
+    # Lightning. Files that template loads, except the diffusion model: fp8mixed
+    # (20 GB) instead of the template's bf16 (41 GB), which doesn't fit evo's ~31 GB
+    # system RAM while loading and swaps ComfyUI into a hang. Pick it in the
+    # template's Load Diffusion Model node.
+    { dir = "diffusion_models"; file = "qwen_image_edit_2511_fp8mixed.safetensors"; url = "${hf}/Comfy-Org/Qwen-Image-Edit/resolve/main/split_files/diffusion_models/qwen_image_edit_2511_fp8mixed.safetensors"; }
     { dir = "text_encoders"; file = "qwen_2.5_vl_7b_fp8_scaled.safetensors"; url = "${hf}/Comfy-Org/HunyuanVideo_1.5_repackaged/resolve/main/split_files/text_encoders/qwen_2.5_vl_7b_fp8_scaled.safetensors"; }
     { dir = "vae"; file = "qwen_image_vae.safetensors"; url = "${hf}/Comfy-Org/Qwen-Image_ComfyUI/resolve/main/split_files/vae/qwen_image_vae.safetensors"; }
     { dir = "loras"; file = "qwen-image-edit-2511-multiple-angles-lora.safetensors"; url = "${hf}/fal/Qwen-Image-Edit-2511-Multiple-Angles-LoRA/resolve/main/qwen-image-edit-2511-multiple-angles-lora.safetensors"; }
