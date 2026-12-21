@@ -139,6 +139,30 @@ in
             # checks run in postPatch and still apply.
             libfprint = prev.libfprint.overrideAttrs { doInstallCheck = false; };
           })
+          # aura b23 starts the M1's SEP in Stage 2 and hands it to Linux
+          # (aura#909, only tested on M1 Pro). On the J293 Touch ID then dies at
+          # boot: "sbio: communication init transport failed ETIMEDOUT". Without
+          # this property aura leaves the SEP to Linux, as b13 did. Costs the
+          # Stage 2 measured boot log. Only the DTB inside m1n1/boot.bin changes.
+          # Drop once Touch ID works without it.
+          (final: prev:
+            let
+              kernel = config.boot.kernelPackages.kernel;
+              dtbs = final.runCommand "aurora-dtbs-sep-to-linux" { nativeBuildInputs = [ final.dtc ]; } ''
+                mkdir -p $out/dtbs
+                cp -r ${kernel}/dtbs/apple $out/dtbs/
+                chmod -R u+w $out
+                fdtput -d $out/dtbs/apple/t8103-j293.dtb /soc/sep@242400000 aurora,sep-handoff-version
+              '';
+            in {
+              uboot-asahi = prev.uboot-asahi.overrideAttrs (old: {
+                postBuild =
+                  let new = lib.replaceStrings [ "${kernel}/dtbs/" ] [ "${dtbs}/dtbs/" ] old.postBuild; in
+                  assert lib.assertMsg (new != old.postBuild)
+                    "uboot-asahi no longer takes its DTBs from the kernel; redo the SEP handoff opt-out.";
+                  new;
+              });
+            })
         ];
       }
       sepModule.config
