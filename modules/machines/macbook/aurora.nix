@@ -65,7 +65,7 @@ in
           # mesa: the Aurora kernel's GPU driver is named "aurora" (display is
           # a separate apple-drm card); stock Asahi mesa doesn't bind to it,
           # so compositors get no GPU.
-          (pick [ "linux-asahi" "aurora-bindgen" "aurora-apfs-engine" "m1n1" "uboot-asahi" "mesa" "aurora-rusticl" ])
+          (pick [ "linux-asahi" "aurora-bindgen" "aurora-apfs-engine" "m1n1" "uboot-asahi" "mesa" "aurora-rusticl" "aurora-speaker-stack" ])
           # mesa's asahi test agx3_gen1_scs_sweep hits meson's 30s timeout
           # when built next to the kernel; 18 min of mesa lost each time.
           (final: prev: { mesa = prev.mesa.overrideAttrs { doCheck = false; }; })
@@ -101,6 +101,23 @@ in
         # Aurora kernel has no PS/2 driver and builds schedutil in.
         environment.etc."modules-load.d/nixos.conf".source = lib.mkForce (pkgs.writeText "nixos.conf"
           (lib.concatStringsSep "\n" (lib.subtractLists [ "atkbd" "cpufreq_schedutil" ] config.boot.kernelModules) + "\n"));
+
+        # Speakers: since linux#1279 the kernel refuses speakersafetyd's volume
+        # unlock until root selects it on "Speaker Protection Interface" after
+        # every card bind. Upstream defaults to speakerguardd v2 instead; stay on
+        # speakersafetyd + asahi-audio (apple-silicon's sound module) with
+        # Aurora's opt-out hook, which refuses if the speaker DSP graph or the
+        # raw volume lock is missing. Mirrors aurora.speakers.stack in
+        # ${src}/modules/audio.nix.
+        systemd.services.speakersafetyd = {
+          overrideStrategy = "asDropin";
+          serviceConfig.ExecStartPre = [ "+${pkgs.aurora-speaker-stack}/bin/aurora-speaker-stack interlock-apply" ];
+        };
+        environment.systemPackages = [ pkgs.aurora-speaker-stack ]; # `aurora-speaker-stack status`
+        environment.etc."aurora/speaker-stack.conf".text = "stack=speakersafetyd\n";
+        # Where the hook finds WirePlumber's configuration.
+        environment.etc."aurora/wireplumber-data-dirs".text =
+          "${config.systemd.user.services.wireplumber.environment.XDG_DATA_DIRS}\n";
       }
       firmwareModule
     ]))
@@ -122,6 +139,30 @@ in
             # checks run in postPatch and still apply.
             libfprint = prev.libfprint.overrideAttrs { doInstallCheck = false; };
           })
+          # aura b23 starts the M1's SEP in Stage 2 and hands it to Linux
+          # (aura#909, only tested on M1 Pro). On the J293 Touch ID then dies at
+          # boot: "sbio: communication init transport failed ETIMEDOUT". Without
+          # this property aura leaves the SEP to Linux, as b13 did. Costs the
+          # Stage 2 measured boot log. Only the DTB inside m1n1/boot.bin changes.
+          # Drop once Touch ID works without it.
+          (final: prev:
+            let
+              kernel = config.boot.kernelPackages.kernel;
+              dtbs = final.runCommand "aurora-dtbs-sep-to-linux" { nativeBuildInputs = [ final.dtc ]; } ''
+                mkdir -p $out/dtbs
+                cp -r ${kernel}/dtbs/apple $out/dtbs/
+                chmod -R u+w $out
+                fdtput -d $out/dtbs/apple/t8103-j293.dtb /soc/sep@242400000 aurora,sep-handoff-version
+              '';
+            in {
+              uboot-asahi = prev.uboot-asahi.overrideAttrs (old: {
+                postBuild =
+                  let new = lib.replaceStrings [ "${kernel}/dtbs/" ] [ "${dtbs}/dtbs/" ] old.postBuild; in
+                  assert lib.assertMsg (new != old.postBuild)
+                    "uboot-asahi no longer takes its DTBs from the kernel; redo the SEP handoff opt-out.";
+                  new;
+              });
+            })
         ];
       }
       sepModule.config

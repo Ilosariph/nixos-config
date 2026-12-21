@@ -134,7 +134,7 @@
     lanHosts = [ "nucserver" "evo" "vps" "ntpi" ];
   };
 
-  # smb-p: groups/smb-p.yaml (evo + mainpc). smb-scan: hosts/mainpc.yaml.
+  # smb-p: groups/smb-p.yaml (evo + mainpc + macbook). smb-scan: hosts/mainpc.yaml.
   # simon_data stays a local file (/etc/nixos/smb-s).
   sops.secrets.smb-p.sopsFile = "${config.dotfiles.sops.groupSecretsDir}/smb-p.yaml";
   sops.secrets.smb-scan = { };

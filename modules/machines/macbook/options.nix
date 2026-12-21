@@ -32,11 +32,21 @@
       "eDP-1, 2560x1600@60.00000, 0x0, 1.3333334"
     ];
   };
+  # groups/smb-p.yaml (evo, mainpc, macbook). simon_data stays a local file.
+  sops.secrets.smb-p.sopsFile = "${config.dotfiles.sops.groupSecretsDir}/smb-p.yaml";
+
+  # The home VPN stalls for ~15 s at a time; 5 s mounts fail in the gaps.
+  dotfiles.sharesMountTimeout = "30s";
   dotfiles.shares = [
     {
       mountPoint = "/mnt/simon";
       share = "simon_data";
       credentials = "/etc/nixos/smb-s";
+    }
+    {
+      mountPoint = "/mnt/projects";
+      share = "p";
+      credentials = config.sops.secrets.smb-p.path;
     }
   ];
   dotfiles.direnv.shells = let
