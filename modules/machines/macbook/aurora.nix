@@ -65,7 +65,7 @@ in
           # mesa: the Aurora kernel's GPU driver is named "aurora" (display is
           # a separate apple-drm card); stock Asahi mesa doesn't bind to it,
           # so compositors get no GPU.
-          (pick [ "linux-asahi" "aurora-bindgen" "aurora-apfs-engine" "m1n1" "uboot-asahi" "mesa" "aurora-rusticl" ])
+          (pick [ "linux-asahi" "aurora-bindgen" "aurora-apfs-engine" "m1n1" "uboot-asahi" "mesa" "aurora-rusticl" "aurora-speaker-stack" ])
           # mesa's asahi test agx3_gen1_scs_sweep hits meson's 30s timeout
           # when built next to the kernel; 18 min of mesa lost each time.
           (final: prev: { mesa = prev.mesa.overrideAttrs { doCheck = false; }; })
@@ -101,6 +101,23 @@ in
         # Aurora kernel has no PS/2 driver and builds schedutil in.
         environment.etc."modules-load.d/nixos.conf".source = lib.mkForce (pkgs.writeText "nixos.conf"
           (lib.concatStringsSep "\n" (lib.subtractLists [ "atkbd" "cpufreq_schedutil" ] config.boot.kernelModules) + "\n"));
+
+        # Speakers: since linux#1279 the kernel refuses speakersafetyd's volume
+        # unlock until root selects it on "Speaker Protection Interface" after
+        # every card bind. Upstream defaults to speakerguardd v2 instead; stay on
+        # speakersafetyd + asahi-audio (apple-silicon's sound module) with
+        # Aurora's opt-out hook, which refuses if the speaker DSP graph or the
+        # raw volume lock is missing. Mirrors aurora.speakers.stack in
+        # ${src}/modules/audio.nix.
+        systemd.services.speakersafetyd = {
+          overrideStrategy = "asDropin";
+          serviceConfig.ExecStartPre = [ "+${pkgs.aurora-speaker-stack}/bin/aurora-speaker-stack interlock-apply" ];
+        };
+        environment.systemPackages = [ pkgs.aurora-speaker-stack ]; # `aurora-speaker-stack status`
+        environment.etc."aurora/speaker-stack.conf".text = "stack=speakersafetyd\n";
+        # Where the hook finds WirePlumber's configuration.
+        environment.etc."aurora/wireplumber-data-dirs".text =
+          "${config.systemd.user.services.wireplumber.environment.XDG_DATA_DIRS}\n";
       }
       firmwareModule
     ]))
