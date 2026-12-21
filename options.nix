@@ -979,6 +979,12 @@
       description = "Default SMB server IP used when a share does not specify its own server.";
     };
 
+    sharesMountTimeout = lib.mkOption {
+      type = lib.types.str;
+      default = "5s";
+      description = "x-systemd.mount-timeout of the SMB shares: how long a mount may take before it fails (raise it on links that stall, like a flaky VPN).";
+    };
+
     shares = lib.mkOption {
       type = lib.types.listOf (lib.types.submodule ({ config, ... }: {
         options = {
@@ -1055,7 +1061,7 @@
       };
       smbSecretsFile = lib.mkOption {
         type = lib.types.path;
-        description = "sops file with the SMB share credentials of evo + nucserver (smb-<share>). Defaults to <groupSecretsDir>/smb.yaml. The projects share (smb-p, evo + mainpc) lives in <groupSecretsDir>/smb-p.yaml.";
+        description = "sops file with the SMB share credentials of evo + nucserver (smb-<share>). Defaults to <groupSecretsDir>/smb.yaml. The projects share (smb-p, evo + mainpc + macbook) lives in <groupSecretsDir>/smb-p.yaml.";
       };
     };
 

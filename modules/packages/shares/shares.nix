@@ -1,7 +1,7 @@
 { ... }: {
   flake.nixosModules.shares = { config, pkgs, lib, ... }:
     let
-      automount_opts = "x-systemd.automount,noauto,x-systemd.idle-timeout=60,x-systemd.device-timeout=5s,x-systemd.mount-timeout=5s";
+      automount_opts = "x-systemd.automount,noauto,x-systemd.idle-timeout=60,x-systemd.device-timeout=5s,x-systemd.mount-timeout=${config.dotfiles.sharesMountTimeout}";
     in {
       environment.systemPackages = lib.mkIf (config.dotfiles.shares != []) [ pkgs.cifs-utils ];
 

@@ -236,7 +236,7 @@ hosts/<host>.yaml # that host's secrets, sops-encrypted to host + you
 unused.yaml     # parked secrets no host uses, encrypted to you only
 shared.yaml     # secrets every host needs, encrypted to all hosts + you
 groups/smb.yaml # SMB share credentials (smb-<share>), encrypted to evo + nucserver + you
-groups/smb-p.yaml # projects share (smb-p), encrypted to evo + mainpc + you
+groups/smb-p.yaml # projects share (smb-p), encrypted to evo + mainpc + macbook + you
 private.nix     # private-but-not-secret values, plain Nix, read at eval time
 ```
 
