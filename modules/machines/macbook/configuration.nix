@@ -16,10 +16,6 @@
   networking.networkmanager.enable = true;
   networking.networkmanager.wifi.backend = "iwd";
   networking.wireless.enable = false;
-  networking.wireless.iwd = {
-    enable = true;
-    settings.General.EnableNetworkConfiguration = true;
-  };
 
 	hardware.asahi.enable = true;
 	hardware.asahi.peripheralFirmwareDirectory = ./firmware;
