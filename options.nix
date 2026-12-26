@@ -153,6 +153,21 @@
           default = [];
           description = "SSH public keys allowed to log in as the main user (e.g. config.dotfiles.private.ssh.authorizedKeys).";
         };
+        port = lib.mkOption {
+          type = lib.types.port;
+          default = config.dotfiles.private.ssh.port or 22;
+          defaultText = lib.literalExpression "config.dotfiles.private.ssh.port or 22";
+          description = "sshd port. Also used by deploy-rs and the ssh client config for the servers.";
+        };
+        keepPort22 = lib.mkOption {
+          type = lib.types.bool;
+          default = false;
+          description = ''
+            Also listen on 22 while moving to a new `port`. Set true and deploy
+            first, check `port` works, then drop it (otherwise the switch that
+            drops 22 can lock out deploy-rs, see deploy.sh).
+          '';
+        };
       };
       fail2ban = {
         enable = lib.mkOption {

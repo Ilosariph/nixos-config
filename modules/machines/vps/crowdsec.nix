@@ -166,6 +166,12 @@ in
           journalctl_filter = [ "_SYSTEMD_UNIT=sshd.service" ];
           labels.type = "syslog";
         }
+        {
+          # SSH tarpit on 22 (tarpit.nix): ACCEPT lines at -v=1.
+          source = "journalctl";
+          journalctl_filter = [ "_SYSTEMD_UNIT=endlessh-go.service" ];
+          labels.type = "syslog";
+        }
         (container "traefik")
         # Needs app.log_failed_attempts: true in Pangolin's config.yml.
         (container "pangolin")
@@ -182,6 +188,22 @@ in
       # token). No hub parser exists; lines look like
       # `<ts> [info]: Username or password incorrect. Email: x. IP: 1.2.3.4.`
       parsers.s01Parse = [{
+        # glog line: `I1220 19:20:00.123456 42 client.go:75] ACCEPT host=1.2.3.4 port=5555 n=1/4096`
+        name = "vps/endlessh-go-logs";
+        description = "Connections to the endlessh-go SSH tarpit";
+        filter = "evt.Parsed.program == 'endlessh-go'";
+        onsuccess = "next_stage";
+        grok = {
+          pattern = "ACCEPT host=%{IP:source_ip} port=";
+          apply_on = "message";
+        };
+        statics = [
+          { meta = "log_type"; value = "ssh_tarpit"; }
+          { meta = "service"; value = "ssh"; }
+          { meta = "source_ip"; expression = "evt.Parsed.source_ip"; }
+        ];
+      }
+      {
         name = "vps/pangolin-logs";
         description = "Pangolin failed authentication attempts";
         filter = "evt.Parsed.program == 'pangolin'";
@@ -201,6 +223,28 @@ in
       # 10: Pangolin from its own log, every traefik site (Immich included) from
       # the access log.
       scenarios = [
+        # Nothing legit talks to 22 any more (sshd moved), but a stray client
+        # with an old config may retry a few times: ban on the 10th connection
+        # within ~1h (sshd's own hub scenario: 6 failures).
+        {
+          type = "leaky";
+          name = "vps/ssh-tarpit";
+          description = "Repeated connections to the SSH tarpit on port 22";
+          filter = "evt.Meta.log_type == 'ssh_tarpit'";
+          groupby = "evt.Meta.source_ip";
+          capacity = 9;
+          leakspeed = "6m";
+          blackhole = "10m";
+          labels = {
+            remediation = true;
+            service = "ssh";
+            behavior = "ssh:scan";
+            label = "SSH tarpit hits";
+            confidence = 3;
+            spoofable = 0;
+            classification = [ "attack.T1046" ];
+          };
+        }
         (pangolinBf "vps/pangolin-bf" 5 "Pangolin brute force")
         (pangolinBf "vps/pangolin-bf-ban" 10 "Pangolin brute force (past captcha)")
         (httpBf {

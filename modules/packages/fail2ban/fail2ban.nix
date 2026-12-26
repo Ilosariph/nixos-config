@@ -8,7 +8,7 @@
 
       # Never ban the local network. Deploys run from mainpc over SSH, and a
       # single agent hiccup burns through maxretry (3) in one attempt --
-      # sshd then refuses port 22 and locks the deploying machine out of its
+      # sshd then refuses the client and locks the deploying machine out of its
       # own server. Loopback is already in the nixpkgs default, so only the
       # LAN is added here.
       services.fail2ban.ignoreIP = lib.mkIf cfg.enable [

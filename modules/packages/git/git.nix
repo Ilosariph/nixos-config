@@ -33,6 +33,19 @@
           vps = priv.vps.authorizedKeys or [ ];
         } // lib.mapAttrs (_: lib.toList) (priv.ssh.pinnedKeys or { });
         pinned = lib.filterAttrs (_: ks: ks != [ ]) pinnedKeys;
+        # Servers listen on private.nix ssh.port. Also match their IPs (deploy-rs
+        # connects by IP). HostKeyAlias keeps the known_hosts entries from port
+        # 22 valid, so the new port doesn't ask to trust the host key again.
+        sshPort = priv.ssh.port or 22;
+        serverAddrs = lib.filterAttrs (_: a: a != null) {
+          nucserver = priv.hosts.nucserver or null;
+          evo = priv.hosts.evo or null;
+          laptopserver = priv.hosts.laptopserver or null;
+          vps = priv.vps.ipv4 or null;
+        };
+        serverHosts = [ "nucserver" "evo" "laptopserver" "vps" ] ++ lib.attrValues serverAddrs;
+        portBlocks = lib.optionalAttrs (sshPort != 22) (lib.genAttrs (lib.unique serverHosts)
+          (h: { Port = sshPort; HostKeyAlias = h; }));
         pubPath = host: i: ".ssh/pinned/${host}-${toString i}.pub";
         identityFiles = host: lib.imap0 (i: _: "~/${pubPath host i}") pinned.${host};
       in {
@@ -45,10 +58,10 @@
         programs.ssh = {
           enable = true;
           enableDefaultConfig = false;
-          settings = lib.mapAttrs (host: _: {
+          settings = lib.recursiveUpdate portBlocks (lib.mapAttrs (host: _: {
             IdentityFile = identityFiles host;
             IdentitiesOnly = true;
-          }) pinned // {
+          }) pinned) // {
             "nucserver" = {
               ForwardAgent = true;
               ServerAliveInterval = 0;
@@ -62,8 +75,8 @@
             } // lib.optionalAttrs (pinned ? nucserver) {
               IdentityFile = identityFiles "nucserver";
               IdentitiesOnly = true;
-            };
-            "*" = lib.hm.dag.entryAfter ([ "nucserver" ] ++ lib.attrNames pinned) {
+            } // portBlocks.nucserver or { };
+            "*" = lib.hm.dag.entryAfter ([ "nucserver" ] ++ lib.attrNames pinned ++ lib.attrNames portBlocks) {
               ForwardAgent = false;
               ServerAliveInterval = 0;
               ServerAliveCountMax = 3;

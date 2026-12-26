@@ -25,6 +25,9 @@ let
       hostname = resolveHostname name nixosCfg;
       remoteBuild = d.deploy.target.remoteBuild;
       inherit sshUser;
+      # The target's own sshd port. deploy.sh falls back to 22 while a host
+      # still runs a config from before the port change.
+      sshOpts = [ "-p" (toString d.services.ssh.port) ];
       profiles.system = {
         user = "root";
         path = inputs.deploy-rs.lib.${system}.activate.nixos nixosCfg;

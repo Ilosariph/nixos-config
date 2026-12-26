@@ -45,6 +45,8 @@ Remote servers (evo, nucserver, vps) are deployed from mainpc with `./deploy.sh`
 
 To add a machine as a deploy target, set `dotfiles.deploy.target.enable = true` in its options.nix. The hostname is auto-derived from `dotfiles.network.staticIP` or `dotfiles.network.hostname`; set `dotfiles.deploy.target.hostname` explicitly if neither is set.
 
+SSH port: `ssh.port` in private.nix → `dotfiles.services.ssh.port` (sshd, firewall, fail2ban, deploy-rs `sshOpts`, ssh client `Port` + `HostKeyAlias` for the servers). Port change: set `dotfiles.services.ssh.keepPort22 = true` (default false) and deploy first, so 22 stays open too; deploy.sh falls back to 22 when a host doesn't answer on the new port yet. Drop it only after every server answers on the new port.
+
 The `deploy` binary (called by `deploy.sh`) is installed on mainpc via `dotfiles.deploy.deployer.installTool = true`.
 
 ### On-host pull + switch (pull-switch)
@@ -242,6 +244,7 @@ Keys: hosts decrypt with a post-quantum age key (`age-keygen -pq`) at `/var/lib/
 
 ### VPS
 - Public server: Pangolin/Gerbil/Traefik as nix-declared containers (`modules/machines/vps/pangolin.nix`), other stacks via docker compose in `/docker`, CrowdSec, restic backup; installed with nixos-anywhere + disko
+- SSH tarpit (endlessh-go, `tarpit.nix`) on 22 when sshd isn't on it; CrowdSec `vps/ssh-tarpit` bans on the 10th connection/~1h
 - Operation, pre-switch checklist and the Ubuntu → NixOS switch: `docs/vps.md`
 
 ### Mainpc

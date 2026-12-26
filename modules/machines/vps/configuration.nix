@@ -39,7 +39,7 @@ in
 
   # Docker-published ports (gerbil) bypass this anyway via the DOCKER chain.
   networking.firewall = {
-    allowedTCPPorts = [ 22 80 443 ];
+    allowedTCPPorts = [ 80 443 ]; # sshd: openssh.openFirewall
     allowedUDPPorts = [ 51820 21820 ];
   };
 
