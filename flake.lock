@@ -391,15 +391,16 @@
         "nixpkgs": [
           "nixpkgs"
         ],
+        "simple-nixos-mailserver": "simple-nixos-mailserver",
         "sortvids": "sortvids",
         "vid-finder": "vid-finder",
         "vid-viewer": "vid-viewer"
       },
       "locked": {
-        "lastModified": 1798245155,
-        "narHash": "sha256-U1eTmpQ0OybV54B686I2PVPFzl93E88N8KMoYA8zGZQ=",
+        "lastModified": 1798302359,
+        "narHash": "sha256-kz9cwkRMI6kvSo+Y/5qITl91XH3aqtpMch34ZBUIp+E=",
         "ref": "main",
-        "rev": "1070bd2dd1438ea13782bcc9a1fca377c87c12ca",
+        "rev": "3d9650555e8d9fd8ce2a44ef813849cb589ac693",
         "shallow": true,
         "type": "git",
         "url": "ssh://git@github.com/Ilosariph/nix-private.git"
@@ -414,10 +415,10 @@
     "nix-secrets": {
       "flake": false,
       "locked": {
-        "lastModified": 1798289572,
-        "narHash": "sha256-NFiUPzVkgS3GZEhZxhV/UdxlfkzYbbGwFPAVSaLNum0=",
+        "lastModified": 1798293957,
+        "narHash": "sha256-Yf4bc1yVkrk8k6NpySDXIT8D6dAsaR7ayX1uAQW8q3Q=",
         "ref": "main",
-        "rev": "0252ca25276f02f43cacf58facb8fd0878d73a39",
+        "rev": "b28dcf048b5c6a74e168cc24164a710ef17cf069",
         "shallow": true,
         "type": "git",
         "url": "ssh://git@github.com/Ilosariph/nix-secrets.git"
@@ -632,6 +633,22 @@
         "noctalia-shell": "noctalia-shell",
         "sops-nix": "sops-nix",
         "yeetmouse": "yeetmouse"
+      }
+    },
+    "simple-nixos-mailserver": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1797770596,
+        "narHash": "sha256-vx6h6AL+yeLF5yiF4DpkLCwEpoArmwFRwgGqGh6bOv0=",
+        "owner": "simple-nixos-mailserver",
+        "repo": "nixos-mailserver",
+        "rev": "770994b3ff181488c9c5ce5693f584c311531eef",
+        "type": "gitlab"
+      },
+      "original": {
+        "owner": "simple-nixos-mailserver",
+        "repo": "nixos-mailserver",
+        "type": "gitlab"
       }
     },
     "sops-nix": {
