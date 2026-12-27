@@ -9,6 +9,7 @@ let
   aceStep = "https://huggingface.co/Comfy-Org/ace_step_1.5_ComfyUI_files/resolve/main";
   qwen21 = "https://huggingface.co/Comfy-Org/Qwen-Image-2.1/resolve/main";
   hf = "https://huggingface.co";
+  wan21 = "${hf}/Comfy-Org/Wan_2.1_ComfyUI_repackaged/resolve/main/split_files";
 
   models = [
     # Music: ACE-Step 1.5 Turbo AIO (DiT + Qwen text encoders + VAE in one file).
@@ -42,6 +43,26 @@ let
     { dir = "vae"; file = "qwen_image_vae.safetensors"; url = "${hf}/Comfy-Org/Qwen-Image_ComfyUI/resolve/main/split_files/vae/qwen_image_vae.safetensors"; }
     { dir = "loras"; file = "qwen-image-edit-2511-multiple-angles-lora.safetensors"; url = "${hf}/fal/Qwen-Image-Edit-2511-Multiple-Angles-LoRA/resolve/main/qwen-image-edit-2511-multiple-angles-lora.safetensors"; }
     { dir = "loras"; file = "Qwen-Image-Edit-2511-Lightning-4steps-V1.0-bf16.safetensors"; url = "${hf}/lightx2v/Qwen-Image-Edit-2511-Lightning/resolve/main/Qwen-Image-Edit-2511-Lightning-4steps-V1.0-bf16.safetensors"; }
+
+    # 3D worlds (comfyui-splatkit.nix). Workflow 1 (panorama → COLMAP dataset): the files
+    # its loaders name (Kijai's Wan I2V 720p fp8 + LightX2V, Comfy-Org text encoder/VAE/
+    # CLIP vision), mickmumpitz's ComfyUI-key conversion of the Matrix-3D pano LoRA, and
+    # MoGe as models/MoGe/model.pt (what the "auto (download)" choice expects). The
+    # workflow stores Windows subfolder paths (wan\...): reselect the files in the loaders.
+    { dir = "diffusion_models"; file = "Wan2_1-I2V-14B-720P_fp8_e4m3fn.safetensors"; url = "${hf}/Kijai/WanVideo_comfy/resolve/main/Wan2_1-I2V-14B-720P_fp8_e4m3fn.safetensors"; }
+    { dir = "loras"; file = "lightx2v_T2V_14B_cfg_step_distill_v2_lora_rank64_bf16.safetensors"; url = "${hf}/Kijai/WanVideo_comfy/resolve/main/Lightx2v/lightx2v_T2V_14B_cfg_step_distill_v2_lora_rank64_bf16.safetensors"; }
+    { dir = "loras"; file = "pano_video_gen_720p_comfy.safetensors"; url = "${hf}/mickmumpitz/Wan2.1-Pano360-LoRA/resolve/main/pano_video_gen_720p_comfy.safetensors"; }
+    { dir = "text_encoders"; file = "umt5_xxl_fp8_e4m3fn_scaled.safetensors"; url = "${wan21}/text_encoders/umt5_xxl_fp8_e4m3fn_scaled.safetensors"; }
+    { dir = "vae"; file = "wan_2.1_vae.safetensors"; url = "${wan21}/vae/wan_2.1_vae.safetensors"; }
+    { dir = "clip_vision"; file = "clip_vision_h.safetensors"; url = "${wan21}/clip_vision/clip_vision_h.safetensors"; }
+    { dir = "upscale_models"; file = "4x-UltraSharp.pth"; url = "${hf}/Kim2091/UltraSharp/resolve/main/4x-UltraSharp.pth"; }
+    { dir = "MoGe"; file = "model.pt"; url = "${hf}/Ruicheng/moge-vitl/resolve/main/model.pt"; }
+    # Workflow 0, text → 360 panorama branch (Krea 2 Turbo + mickmumpitz's 360 ERP LoRA,
+    # trigger word img-txt-2-360). The image → panorama branch needs a Qwen-Edit 360 LoRA
+    # that isn't published, so it's left out.
+    { dir = "diffusion_models"; file = "krea2_turbo_fp8_scaled.safetensors"; url = "${hf}/Comfy-Org/Krea-2/resolve/main/diffusion_models/krea2_turbo_fp8_scaled.safetensors"; }
+    { dir = "text_encoders"; file = "qwen3vl_4b_fp8_scaled.safetensors"; url = "${hf}/Comfy-Org/Krea-2/resolve/main/text_encoders/qwen3vl_4b_fp8_scaled.safetensors"; }
+    { dir = "loras"; file = "krea2_t2i_360_erp_lora_v1.safetensors"; url = "${hf}/mickmumpitz/Krea2-360-ERP-LoRAs/resolve/main/krea2_t2i_360_erp_lora_v1.safetensors"; }
   ];
 
   fetch = m: ''
