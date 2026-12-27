@@ -66,7 +66,11 @@ let
   # more entry here with its own `ttl`:
   #   - qwen4-35b-a3b : ttl 0  -> never unloaded, always resident
   # ${PORT} is auto-assigned by llama-swap and injected into each cmd.
+  # captureBuffer 0: no request/response captures (default 5 MB in memory, readable via
+  # llama-swap's API/UI by anything that reaches :8081, incl. Hermes) -> one client's
+  # prompts stay hidden from the others.
   swapConfig = pkgs.writeText "llama-swap.yaml" ''
+    captureBuffer: 0
     models:
       "qwen4-35b-a3b":
         cmd: >
