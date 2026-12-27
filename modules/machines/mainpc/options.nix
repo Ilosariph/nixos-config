@@ -103,6 +103,10 @@
       shellFile = shellsDir + "/node24.nix";
     }
     {
+      dir = "Projects/games-landingpage";
+      shellFile = shellsDir + "/games-landingpage.nix";
+    }
+    {
       dir = "Projects/monkeytype";
       shellFile = shellsDir + "/monkeytype.nix";
     }
