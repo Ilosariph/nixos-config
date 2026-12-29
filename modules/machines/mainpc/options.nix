@@ -130,6 +130,10 @@
       dir = "Projects/desk-pc";
       shellFile = shellsDir + "/build123d.nix";
     }
+    {
+      dir = "Projects/lora-trainer";
+      shellFile = shellsDir + "/lora-trainer.nix";
+    }
   ];
 
   dotfiles.network = {
