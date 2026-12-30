@@ -8,9 +8,9 @@ let
   yaml = pkgs.formats.yaml { };
 
   images = {
-    pangolin = "docker.io/fosrl/pangolin:ee-1.24.0";
-    gerbil = "docker.io/fosrl/gerbil:1.5.2";
-    traefik = "docker.io/traefik:v3.7.13";
+    pangolin = "docker.io/fosrl/pangolin:ee-1.29.1";
+    gerbil = "docker.io/fosrl/gerbil:1.6.1";
+    traefik = "docker.io/traefik:v3.8.3";
   };
   # v1.8.0 fails Traefik's plugin integrity check, stay on v1.7.0 until fixed.
   badgerVersion = "v1.7.0";
