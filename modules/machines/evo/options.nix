@@ -8,6 +8,8 @@ in
   dotfiles.sops.host = "evo";
   dotfiles.deploy.target.enable = true;
   dotfiles.deploy.target.trustedPublicKeys = [ config.dotfiles.private.nix.mainpcSigningPublicKey ];
+  # deploy user only from mainpc (deploys run there).
+  dotfiles.deploy.target.from = [ config.dotfiles.private.hosts.mainpc ];
   dotfiles.kernel = "default";
   dotfiles.bootloader.type = "systemd";
   dotfiles.programs.sshAgent = "none";
@@ -18,7 +20,6 @@ in
     peers = { nucserver.wol = true; vps = { }; };
   };
   dotfiles.services.ssh.authorizedKeys = config.dotfiles.private.ssh.authorizedKeys;
-  dotfiles.services.photon.enable = true;
   dotfiles.services.fail2ban.enable = true;
   dotfiles.services.hermes.enable = true;
   dotfiles.services.hermes.githubProxy.enable = true;
@@ -81,6 +82,8 @@ in
       mountPoint = "/mnt/projects";
       share = "p";
       credentials = smb "p";
+      # vid-finder and sortvids keep it busy: expiring would fail every minute.
+      extraOptions = [ "x-systemd.idle-timeout=0" ];
     }
     {
       mountPoint = "/mnt/arr";

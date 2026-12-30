@@ -13,12 +13,11 @@ Desktop systems use the Niri window manager by default; Umbriel is an alternativ
 ### Building NixOS System Configuration
 ```bash
 # Using the build script (recommended)
-./build.sh [--local-secrets] [--local-private] [flake-name] [nix|boot|test|home|vm] [optional-label]
+./build.sh [--local-secrets] [--local-private] [flake-name] [nix|boot|test|vm] [optional-label]
 
 # Examples:
 ./build.sh mainpc nix          # Build and switch NixOS config for mainpc
 ./build.sh mainpc boot         # Build, activate on next boot
-./build.sh laptop home         # Build and switch home-manager config for laptop
 ./build.sh mainpc vm           # Build a VM for testing
 ./build.sh --local-secrets mainpc test  # Use ~/nix-secrets as on disk (uncommitted edits), no lock bump
 ./build.sh --local-private mainpc test  # Use the ./nix-private submodule checkout as on disk
@@ -33,6 +32,8 @@ nh os switch . -H nucserver -a   # show diff, ask before activating
 ### Deploying Remote Machines (deploy-rs)
 
 Remote servers (evo, nucserver, vps) are deployed from mainpc with `./deploy.sh`, which builds the closure, signs it with mainpc's nix signing key (`sudo nix store sign`), then runs deploy-rs. Don't call bare `deploy`: it skips signing, so targets can reject the paths.
+
+deploy-rs logs in as the `deploy` system user (`dotfiles.deploy.target.user`, keys = `ssh.authorizedKeys`, on evo/nucserver only `from` mainpc's IP); only that user has the passwordless activation sudo rules, the main user keeps password sudo. sshd is key-only on every host (`modules/packages/ssh/ssh.nix`).
 
 ```bash
 ./deploy.sh .#evo          # Deploy evo
@@ -51,9 +52,11 @@ SSH port: `ssh.port` in private.nix → `dotfiles.services.ssh.port` (sshd, fire
 
 The `deploy` binary (called by `deploy.sh`) is installed on mainpc via `dotfiles.deploy.deployer.installTool = true`.
 
+First deploy after switching to the `deploy` user: hosts don't have that user yet, so bootstrap each host once with `./deploy.sh .#<host> --ssh-user simon --magic-rollback false` (extra args go to deploy-rs). simon's old NOPASSWD rules still apply on the old generation; magic rollback's confirm would fail, since the new generation has no NOPASSWD for simon. Before that: simon's key login must work (sshd is key-only), simon needs a password on hosts without `hashedPasswordFile` (evo) for sudo, and mainpc must connect from `private.hosts.mainpc` (`from=` restriction on evo/nucserver). Afterwards plain `./deploy.sh` works.
+
 ### On-host pull + switch (pull-switch)
 
-For testing a branch without deploy-rs (e.g. from the aarch64 MacBook or a phone): `ssh evo pull-switch [-a switch|test|boot] [-r repo] [branch]` (default `main`, `-s` = status/log). Builds `nixosConfigurations.<host>` on the host via `pull-switch.service`; refuses configs that drop pull-switch, rolls back if the unit or sshd is gone after switching. Enable with `dotfiles.services.pullSwitch.enable` (on for evo). Module: `modules/packages/pull-switch/pull-switch.nix`.
+For testing a branch without deploy-rs (e.g. from the aarch64 MacBook or a phone): `ssh evo pull-switch [-a switch|test|boot] [-r repo] [branch]` (default `main`, `-s` = status/log, `-r` only from `pullSwitch.allowedRepos`). Builds `nixosConfigurations.<host>` on the host via `pull-switch.service`; refuses configs that drop pull-switch, rolls back if the unit or sshd is gone after switching. Enable with `dotfiles.services.pullSwitch.enable` (on for evo). Module: `modules/packages/pull-switch/pull-switch.nix`.
 
 #### Nix Store Signing Key Setup
 
@@ -86,8 +89,8 @@ Then rebuild mainpc (loads the signing key) and deploy evo (trusts the public ke
 nucserver, evo and vps watch each other with signed UDP heartbeats (`modules/packages/heartbeat/`, `dotfiles.services.heartbeat`). vps is a hub (`reply = true`): it answers heartbeats, so nuc/evo see it although it can't reach them. Down/back/reboot messages go to Discord (lowest `priority` live watcher posts); nuc and evo WoL each other (`peers.<name>.wol`). `sudo reboot`/`poweroff` announce themselves (reboot: quiet for `rebootWindow`; poweroff: no alerts/WoL until back). `heartbeat status`, `heartbeat maint 2h`, `heartbeat done`. Secrets in shared.yaml: `heartbeat-key` (`openssl rand -hex 32`), `heartbeat-discord-webhook`.
 
 ### Available Flake Configurations
-- **Desktop**: `mainpc`, `laptop`, `macbook` (aarch64)
-- **Servers**: `nucserver`, `laptopserver`, `evo`, `vps`
+- **Desktop**: `mainpc`, `macbook` (aarch64)
+- **Servers**: `nucserver`, `evo`, `vps`
 
 ## Architecture
 
@@ -112,19 +115,15 @@ Each aspect in `modules/packages/<aspect>/<aspect>.nix` is a **flake-parts modul
 ├── modules/
 │   ├── hosts/                   # Host instantiation (own import-tree call in flake.nix)
 │   │   ├── mainpc.nix
-│   │   ├── laptop.nix
 │   │   ├── macbook.nix
 │   │   ├── nucserver.nix
-│   │   ├── laptopserver.nix
 │   │   ├── evo.nix
 │   │   └── vps.nix
 │   │
 │   ├── machines/                # Per-machine options + hardware (imported by each host file)
 │   │   ├── mainpc/
-│   │   ├── laptop/
 │   │   ├── macbook/
 │   │   ├── nucserver/
-│   │   ├── laptopserver/
 │   │   ├── evo/
 │   │   └── vps/
 │   │
@@ -201,7 +200,7 @@ Machine-specific settings are defined via custom `dotfiles.*` options in `option
   - Specialized: `vr`, `steam`, `thonny`, `blog`, `yeetmouse`, `motorizedFaders`, `gnirehtet` (default false)
   - Desktop GUI programs (kitty, mpv, yazi, zed, swappy, orca-slicer) have no per-program flag — they install whenever `desktop.enable` is set (yazi installs everywhere, it's a TUI)
 - **`dotfiles.programs.arma`**: modded Arma 3 (`modules/packages/arma/`): Nimble syncs each repo in private.nix `arma.repos.<id> = { url; name?; }` to `<driveC>/nimble/<id>` (user timer `arma-sync-<id>`, `syncCalendar`), one launcher entry per repo (joins the first server of the repo.json: `autoConnect`, -connect/-port/-password); CLI `arma-mods sync|launch <id>`; launch hands the mod args via a one-shot file in `$XDG_RUNTIME_DIR` to `arma-steam-wrap`, which must prefix Arma's Steam launch options (`PROTON_ENABLE_WAYLAND=1 arma-steam-wrap %command%` with GE-Proton 11 from `proton-ge-bin`: Wine's Wayland driver keeps the pointer in Arma, X11 via xwayland-satellite doesn't; Proton Experimental has no Wayland driver; TS3 crashes under GE-Proton10; no gamescope: TS3 beside Arma in gamescope dies with X BadWindow; TS3 audio via `teamspeak.sink`/`.source` = PULSE_SINK/PULSE_SOURCE, its named Wine devices show red) (steam://run custom args trigger a confirmation dialog that breaks on long mod lists); `teamspeak.enable`: Windows TS3 in Arma's Proton prefix via protontricks-launch (TFAR/ACRE need the same wineserver), installed once from `~/Downloads/TeamSpeak3-Client-win64-*.exe` (download is behind Cloudflare, so not fetched by nix), `arma-ts3 start|install|plugin <file>`, `teamspeak.autoStart`: arma-steam-wrap starts it once Arma runs, via Arma's own `_v2-entry-point --verb=run -- proton run` (Steam's FHS has a private /tmp, so protontricks gets its own wineserver and ACRE/TFAR can't reach Arma)
-- **`dotfiles.programs.sshAgent`**: `"bitwarden"` (default), `"1password"` or `"none"` (servers, forwarded agent) — ssh IdentityAgent, `SSH_AUTH_SOCK`, git signing (`modules/packages/git/git.nix`)
+- **`dotfiles.programs.sshAgent`**: `"bitwarden"` (default), `"1password"` or `"none"` (servers: whatever agent the session has, `ssh -A` when signing commits there; client ForwardAgent is off) — ssh IdentityAgent, `SSH_AUTH_SOCK`, git signing (`modules/packages/git/git.nix`)
 - **`dotfiles.vpn`**: Enable/disable, WireGuard account list
 - **`dotfiles.bluetooth.enable`**
 - **`dotfiles.bootloader`**: `"systemd"` (default) or `"grub"`

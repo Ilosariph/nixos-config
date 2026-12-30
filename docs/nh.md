@@ -54,7 +54,7 @@ Conflicts with `nix.gc.automatic` — don't enable both.
 ## build.sh mapping
 
 ```bash
-./build.sh [flake-name] [nix|boot|test|home|vm] [optional-label]
+./build.sh [--local-secrets] [--local-private] [flake-name] [nix|boot|test|vm] [optional-label]
 ```
 
 | Mode | Runs |
@@ -62,7 +62,6 @@ Conflicts with `nix.gc.automatic` — don't enable both.
 | `nix` (default) | `nh os switch . -H <flake>` |
 | `boot` | `nh os boot . -H <flake>` |
 | `test` | `nh os test . -H <flake>` |
-| `home` | `nh home switch . -c <flake>` |
 | `vm` | `nh os build-vm . -H <flake>` (old `result`/`*.qcow2` removed first) |
 
 A label sets `NIXOS_LABEL` and adds `-- --impure` (needed for the label to

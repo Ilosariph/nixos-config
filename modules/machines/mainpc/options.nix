@@ -110,10 +110,6 @@
       shellFile = shellsDir + "/games-landingpage.nix";
     }
     {
-      dir = "Projects/monkeytype";
-      shellFile = shellsDir + "/monkeytype.nix";
-    }
-    {
       dir = "Projects/sudoku";
       shellFile = shellsDir + "/sudoku.nix";
     }

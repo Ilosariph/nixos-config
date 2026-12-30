@@ -18,12 +18,6 @@ in
       allowedUDPPorts = fw.udp;
     };
 
-  services.openssh.settings = {
-    PermitRootLogin = "no";
-    PasswordAuthentication = false;
-    KbdInteractiveAuthentication = false;
-  };
-
   boot.loader.grub.useOSProber = lib.mkForce false;
   boot.loader.grub.gfxmodeEfi = lib.mkForce "auto";
   # disko adds the disk with the EF02 partition to grub.devices itself; drop
@@ -75,9 +69,6 @@ in
     after = [ "mnt-arr.mount" ];
   };
 
-  # The pre-command dumps the database; a missed run fires right after boot.
-  systemd.services.backup-immich.after = [ "docker.service" ];
-
   users.users.${user} = {
     # Containers run as PUID 1000 and the restored files are owned by 1000.
     uid = 1000;
@@ -87,20 +78,9 @@ in
     hashedPasswordFile = config.sops.secrets.simon-password-hash.path;
   };
 
-  # The Immich postgres dir is owned by uid 999 (postgres in the image). NixOS
-  # hands out system uids from 999 down, so claim it: otherwise whichever
-  # service gets 999 first could read the database files on the host.
-  users.users.immich-postgres = {
-    uid = 999;
-    isSystemUser = true;
-    group = "immich-postgres";
-  };
-  users.groups.immich-postgres.gid = 999;
-
   sops.secrets = {
     simon-password-hash.neededForUsers = true;
     smb-arr.sopsFile = config.dotfiles.sops.smbSecretsFile;
-    smb-immich.sopsFile = config.dotfiles.sops.smbSecretsFile;
     smb-docker-backup.sopsFile = config.dotfiles.sops.smbSecretsFile;
   };
 

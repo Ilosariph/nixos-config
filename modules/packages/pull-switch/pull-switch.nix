@@ -26,6 +26,17 @@
       requestFile = "/run/pull-switch/request";
       doneFile = "/run/pull-switch/done";
 
+      allowedCheck = ''
+        case "$repo" in
+          ${lib.concatMapStringsSep "|" lib.escapeShellArg cfg.allowedRepos}) ;;
+          *) echo "repo not allowed: $repo (dotfiles.services.pullSwitch.allowedRepos)" >&2; exit 2 ;;
+        esac
+        # Branch goes into the flake URL (?ref=): plain branch names only, no refs/pull/N/head or &rev=.
+        if ! [[ "$branch" =~ ^[A-Za-z0-9._/-]+$ ]] || [[ "$branch" == refs/* || "$branch" == -* || "$branch" == *..* ]]; then
+          echo "invalid branch: $branch" >&2; exit 2
+        fi
+      '';
+
       pull-switch = pkgs.writeShellApplication {
         name = "pull-switch";
         runtimeInputs = [ pkgs.coreutils pkgs.systemd ];
@@ -36,6 +47,7 @@
                  pull-switch -s    status + last log
             branch  default ${cfg.branch}
             -r      flake repo URL, default ${cfg.repo}
+                    (only ${lib.concatStringsSep ", " cfg.allowedRepos})
             -H      nixosConfigurations.<host>, default ${cfg.host}
             -a      switch-to-configuration action, default switch
             -f      skip self-check / rollback
@@ -67,6 +79,8 @@
           branch=''${1:-${lib.escapeShellArg cfg.branch}}
 
           case "$action" in switch|test|boot) ;; *) usage; exit 2 ;; esac
+          # Runs as root without a password: an arbitrary repo would be root for anyone.
+          ${allowedCheck}
           # Values go into an EnvironmentFile: no whitespace/quotes.
           re='^[A-Za-z0-9._/@:+=~%?&,-]+$'
           for v in "$repo" "$host" "$branch"; do
@@ -123,6 +137,11 @@
       };
     in
     lib.mkIf cfg.enable {
+      assertions = [{
+        assertion = cfg.allowedRepos != [ ];
+        message = "dotfiles.services.pullSwitch.allowedRepos must not be empty";
+      }];
+
       environment.systemPackages = [ pull-switch ];
 
       security.sudo.extraRules = [{
@@ -180,6 +199,7 @@
           host=''${PULL_SWITCH_HOST:-${lib.escapeShellArg cfg.host}}
           action=''${PULL_SWITCH_ACTION:-switch}
           force=''${PULL_SWITCH_FORCE:-0}
+          ${allowedCheck}
 
           case "$repo" in *\?*) url="$repo&ref=$branch" ;; *) url="$repo?ref=$branch" ;; esac
           profile=/nix/var/nix/profiles/system

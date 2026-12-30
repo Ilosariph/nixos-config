@@ -11,14 +11,15 @@ live in `private.nix` (`dotfiles.private.vps`), not in this repo.
 | `disko.nix` | disk layout (BIOS boot + 1G ESP + ext4 root, boots BIOS or UEFI), used by nixos-anywhere |
 | `hardware-configuration.nix` | virtio kernel modules |
 | `pangolin.nix` | Pangolin, Gerbil, Traefik as nix-declared containers + generated config |
-| `crowdsec.nix` | CrowdSec, firewall bouncer, Traefik bouncer key, AppSec, login scenarios (Pangolin + Immich captcha, ban after 10 failed logins on any site) |
+| `crowdsec.nix` | CrowdSec, firewall bouncer, Traefik bouncer key, AppSec, login scenarios (Pangolin + `crowdsec-logins.nix` sites: captcha, ban after 10 failed logins on any site) |
+| `crowdsec-logins.nix` | `dotfiles.vps.crowdsec.loginScenarios`: per-site login brute-force scenarios (captcha, then ban), set by other modules (nix-private) |
 | `backup.nix` | nightly restic backup to the storagebox (`restic-backup.timer`) |
 | `migration.nix`, `migration/` | one-off Ubuntu → NixOS migration helpers (off: `dotfiles.vps.migration.enable`) |
 | `modules/hosts/vps-test.nix` | throwaway rehearsal host, only defined while `private.nix` has `vps.test` |
 
 ## Day to day
 
-- Deploy: `./deploy.sh .#vps` (from mainpc; SSH as `simon`, root login is off).
+- Deploy: `./deploy.sh .#vps` (from mainpc; SSH as the `deploy` user, root login is off).
 - Docker stacks: still `docker compose` in `/docker/compose/<stack>`. `simon` is in the `docker` group.
 - Pangolin/Gerbil/Traefik: managed by nix, not compose. Update = bump the tag in
   `images` (or `badgerVersion`) at the top of `pangolin.nix`, deploy. Logs:
@@ -152,10 +153,10 @@ as prod: its nightly `forget` would prune prod's snapshots).
 
 4. **Snapshot prod without stopping it:**
    ```bash
-   ssh root@$VPS 'bash -s -- --test' < modules/machines/vps/migration/pre-switch.sh
+   ssh root@$VPS "DBS='<dotfiles.vps.backup.dumps names>' bash -s -- --test" < modules/machines/vps/migration/pre-switch.sh
    ```
    Runs the normal backup, records stacks and images, then takes a
-   `nixos-migration-test` snapshot of `/docker` while the five DB containers
+   `nixos-migration-test` snapshot of `/docker` while the DB containers
    are **paused** (crash-consistent data dirs; their apps stall for the
    snapshot's duration, a few minutes at most since restic only reads changes).
 
@@ -172,8 +173,8 @@ as prod: its nightly `forget` would prune prod's snapshots).
 6. **Restore:** `ssh simon@$TEST` then
    `time sudo vps-migrate-restore --test --skip <stack> ...`. `--test` restores
    the test snapshot. Skip every stack that would act on prod or notify people:
-   anything holding prod API keys, `uptime` (duplicate alerts), `vikunja`
-   (reminder mails), `monkeytype` (shares a Firebase project with prod). The
+   anything holding prod API keys, sending alerts or reminder mails, or
+   sharing an external project with prod. The
    script refuses to run on `vps-test` without `--test`.
 
 7. **Check** the same list as in "Switching" step 5. Sites: DNS still points
@@ -201,7 +202,7 @@ Set `dotfiles.vps.migration.enable = true;` in `options.nix` first (step 4 needs
 
 1. **Stop and snapshot** (on Ubuntu, downtime starts):
    ```bash
-   ssh root@$VPS 'bash -s' < modules/machines/vps/migration/pre-switch.sh
+   ssh root@$VPS "DBS='<dotfiles.vps.backup.dumps names>' bash -s" < modules/machines/vps/migration/pre-switch.sh
    ```
    Runs the normal backup, records running stacks (`/docker/.migration/stacks.txt`)
    and the exact image digest of every container (`images.txt`), stops all containers

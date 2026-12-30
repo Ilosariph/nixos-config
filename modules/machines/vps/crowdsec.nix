@@ -5,7 +5,8 @@
 #   Turnstile captcha per request, talks to this LAPI over docker0
 # - AppSec (WAF) on :7422, queried inline by the same plugin
 # Logs come from journald (docker's NixOS default log driver).
-# Also guards Immich on nucserver (behind newt): failed logins in traefik's log.
+# Sites behind newt (their hosts only see the tunnel) are guarded here on
+# traefik's log: dotfiles.vps.crowdsec.loginScenarios (crowdsec-logins.nix).
 { config, lib, pkgs, ... }:
 let
   stateDir = "/var/lib/crowdsec/state";
@@ -39,19 +40,15 @@ let
     "crowdsecurity/http-crawl-non_statics"
     "crowdsecurity/http-probing"
     "vps/pangolin-bf"
-    "vps/immich-bf"
-  ];
+  ] ++ map (l: l.name) logins;
   # Second stage of the above: ban (escalating, see bf_ban profile).
   bfBanScenarios = [ "vps/pangolin-bf-ban" "vps/http-auth-bf-ban" ];
 
-  # Immich behind newt: nuc only sees the tunnel, so detection and blocking
-  # happen here on traefik's access log. Failed logins answer 401.
-  immichDomain = config.dotfiles.private.domains.immich or null;
+  logins = config.dotfiles.vps.crowdsec.loginScenarios;
 
   secrets = config.sops.secrets;
 
-  # Failed login on any site behind traefik: POST answered 401 (Immich,
-  # Jellyfin, ...). 403 left out: the traefik bouncer's own ban page answers it.
+  # Failed login on any site behind traefik: POST answered 401. 403 left out: the traefik bouncer's own ban page answers it.
   failedAuthPost = [
     "evt.Meta.log_type == 'http_access-log'"
     "evt.Meta.http_verb == 'POST'"
@@ -219,9 +216,9 @@ in
         ];
       }];
 
-      # Failed logins, leak 1/min. Pangolin + Immich: captcha after 5. Ban after
-      # 10: Pangolin from its own log, every traefik site (Immich included) from
-      # the access log.
+      # Failed logins, leak 1/min. Pangolin + loginScenarios: captcha after 5.
+      # Ban after 10: Pangolin from its own log, every traefik site from the
+      # access log.
       scenarios = [
         # Nothing legit talks to 22 any more (sshd moved), but a stray client
         # with an old config may retry a few times: ban on the 10th connection
@@ -247,16 +244,12 @@ in
         }
         (pangolinBf "vps/pangolin-bf" 5 "Pangolin brute force")
         (pangolinBf "vps/pangolin-bf-ban" 10 "Pangolin brute force (past captcha)")
-        (httpBf {
-          name = "vps/immich-bf";
-          capacity = 5;
-          description = "Brute force on Immich login";
-          label = "Immich brute force";
-          service = "immich";
-          filter = failedAuthPost
-            ++ [ "evt.Meta.http_path startsWith '/api/auth/login'" ]
-            ++ lib.optional (immichDomain != null) "evt.Meta.target_fqdn == '${immichDomain}'";
-        })
+      ] ++ map (l: httpBf {
+        inherit (l) name capacity description label service;
+        filter = failedAuthPost
+          ++ [ "evt.Meta.http_path startsWith '${l.path}'" ]
+          ++ lib.optional (l.domain != null) "evt.Meta.target_fqdn == '${l.domain}'";
+      }) logins ++ [
         (httpBf {
           name = "vps/http-auth-bf-ban";
           capacity = 10;

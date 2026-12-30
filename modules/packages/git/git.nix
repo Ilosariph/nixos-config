@@ -29,7 +29,6 @@
         pinnedKeys = {
           nucserver = serverKeys;
           evo = serverKeys;
-          laptopserver = serverKeys;
           vps = priv.vps.authorizedKeys or [ ];
         } // lib.mapAttrs (_: lib.toList) (priv.ssh.pinnedKeys or { });
         pinned = lib.filterAttrs (_: ks: ks != [ ]) pinnedKeys;
@@ -40,10 +39,9 @@
         serverAddrs = lib.filterAttrs (_: a: a != null) {
           nucserver = priv.hosts.nucserver or null;
           evo = priv.hosts.evo or null;
-          laptopserver = priv.hosts.laptopserver or null;
           vps = priv.vps.ipv4 or null;
         };
-        serverHosts = [ "nucserver" "evo" "laptopserver" "vps" ] ++ lib.attrValues serverAddrs;
+        serverHosts = [ "nucserver" "evo" "vps" ] ++ lib.attrValues serverAddrs;
         portBlocks = lib.optionalAttrs (sshPort != 22) (lib.genAttrs (lib.unique serverHosts)
           (h: { Port = sshPort; HostKeyAlias = h; }));
         pubPath = host: i: ".ssh/pinned/${host}-${toString i}.pub";
@@ -62,21 +60,7 @@
             IdentityFile = identityFiles host;
             IdentitiesOnly = true;
           }) pinned) // {
-            "nucserver" = {
-              ForwardAgent = true;
-              ServerAliveInterval = 0;
-              ServerAliveCountMax = 3;
-              Compression = false;
-              AddKeysToAgent = "no";
-              HashKnownHosts = false;
-              ControlMaster = "no";
-              ControlPersist = "no";
-              IdentityAgent = identityAgent;
-            } // lib.optionalAttrs (pinned ? nucserver) {
-              IdentityFile = identityFiles "nucserver";
-              IdentitiesOnly = true;
-            } // portBlocks.nucserver or { };
-            "*" = lib.hm.dag.entryAfter ([ "nucserver" ] ++ lib.attrNames pinned ++ lib.attrNames portBlocks) {
+            "*" = lib.hm.dag.entryAfter (lib.attrNames pinned ++ lib.attrNames portBlocks) {
               ForwardAgent = false;
               ServerAliveInterval = 0;
               ServerAliveCountMax = 3;
@@ -92,15 +76,12 @@
 
         programs.git = {
           enable = true;
-          signing.format = "openpgp";
+          # Sets gpg.format and gpg.ssh.program. "none" (servers): plain ssh-keygen
+          # with whatever agent the session has.
+          signing = {
+            format = "ssh";
+          } // lib.optionalAttrs (signProgram != null) { signer = signProgram; };
           settings = {
-            gpg = {
-              format = "ssh";
-            };
-            # "none" (servers): git's default ssh-keygen + forwarded agent
-            "gpg \"ssh\"" = lib.mkIf (signProgram != null) {
-              program = signProgram;
-            };
             commit = {
               gpgsign = true;
             };

@@ -3,6 +3,7 @@
 { config, lib, pkgs, ... }:
 let
   storagebox = config.dotfiles.private.vps.storagebox;
+  dumps = config.dotfiles.vps.backup.dumps;
   secrets = config.sops.secrets;
 
   env = {
@@ -23,6 +24,29 @@ in
     type = lib.types.listOf lib.types.str;
     default = [ ];
     description = "Host paths backed up along with /docker.";
+  };
+  # DB containers dumped before the backup (names set in nix-private).
+  options.dotfiles.vps.backup.dumps = {
+    postgres = lib.mkOption {
+      type = lib.types.listOf lib.types.str;
+      default = [ ];
+      description = "Postgres containers: pg_dumpall as their POSTGRES_USER.";
+    };
+    mariadb = lib.mkOption {
+      type = lib.types.listOf lib.types.str;
+      default = [ ];
+      description = "MariaDB containers: mariadb-dump as root (MARIADB_ROOT_PASSWORD).";
+    };
+    mongodb = lib.mkOption {
+      type = lib.types.listOf lib.types.str;
+      default = [ ];
+      description = "MongoDB containers without auth: mongodump --archive.";
+    };
+  };
+  options.dotfiles.vps.backup.excludes = lib.mkOption {
+    type = lib.types.listOf lib.types.str;
+    default = [ ];
+    description = "restic excludes, e.g. raw data dirs of the dumped DBs (live copies are inconsistent).";
   };
 
   config = {
@@ -109,21 +133,22 @@ in
         chmod 700 "$DUMPS"
 
         # Postgres (superuser = POSTGRES_USER of the container)
-        for c in dawarich_db umami-db-1; do
+        for c in ${lib.escapeShellArgs dumps.postgres}; do
             running "$c" || continue
             docker exec "$c" sh -c 'pg_dumpall -U "$POSTGRES_USER"' > "$DUMPS/$c.sql"
         done
 
         # MariaDB
-        for c in shlink_db FileDrop-DB; do
+        for c in ${lib.escapeShellArgs dumps.mariadb}; do
             running "$c" || continue
             docker exec "$c" sh -c 'MYSQL_PWD="$MARIADB_ROOT_PASSWORD" mariadb-dump -uroot --all-databases --single-transaction --routines --events' > "$DUMPS/$c.sql"
         done
 
         # MongoDB (no auth)
-        if running monkeytype-mongodb; then
-            docker exec monkeytype-mongodb mongodump --archive --quiet > "$DUMPS/monkeytype-mongodb.archive"
-        fi
+        for c in ${lib.escapeShellArgs dumps.mongodb}; do
+            running "$c" || continue
+            docker exec "$c" mongodump --archive --quiet > "$DUMPS/$c.archive"
+        done
 
         # SQLite: consistent online copy of every live DB under /docker/data and
         # /docker/important (Pangolin's db.sqlite), skipping app-made backup dirs
@@ -137,11 +162,7 @@ in
         # Raw data dirs of the dumped server DBs are excluded: copying them live gives inconsistent files.
         restic backup /docker "$DUMPS" ${lib.escapeShellArgs config.dotfiles.vps.backup.extraPaths} \
             --exclude-caches \
-            --exclude /docker/data/dawarich/db \
-            --exclude /docker/data/umami/postgres \
-            --exclude /docker/data/shlink/db \
-            --exclude /docker/data/filedrop/database \
-            --exclude /docker/data/monkeytype/mongodb \
+            ${lib.concatMapStrings (e: "--exclude ${lib.escapeShellArg e} ") config.dotfiles.vps.backup.excludes}\
             --exclude '*.db-wal' --exclude '*.db-shm' --exclude '*.sqlite-wal' --exclude '*.sqlite-shm'
 
         restic forget --keep-daily 14 --keep-weekly 8 --keep-monthly 12

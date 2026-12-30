@@ -26,7 +26,7 @@ normal SSH setup of the user running the evaluation:
 - `nh` / `./build.sh` evaluate as your user (sudo only for activation) →
   your SSH key / 1Password SSH agent is used. Same for `deploy` from mainpc.
 - Requirement: an SSH key on your GitHub account, usable on each machine that
-  evaluates the flake (mainpc, laptop, macbook). Servers deployed from mainpc
+  evaluates the flake (mainpc, macbook). Servers deployed from mainpc
   never fetch it themselves.
 - Never `sudo nixos-rebuild` — root has no GitHub SSH key.
 - Optional, for a headless machine that builds itself: add a read-only
@@ -121,8 +121,6 @@ keys:
   - &evo          age1pq1...
   - &vps          age1pq1...
   - &nucserver    age1pq1...
-  # - &laptop       TODO_LAPTOP
-  # - &laptopserver TODO_LAPTOPSERVER
 creation_rules:
   # One file per host: only that host + you can decrypt it.
   - path_regex: hosts/mainpc\.yaml$
@@ -260,7 +258,7 @@ Expected shape (all keys used by this repo):
   };
   hosts.evo = "192.168.1.30";    # static IP (deploy-rs target)
   domains = {
-    jellyfin = "jellyfin.example.com";
+    # <service> = "<service>.example.com";  # per-service domains used by nix-private
     pangolin = "pangolin.example.com";
     vikunja = "tasks.example.com";   # evo API proxy for Hermes (reads + Hermes-labelled task writes)
   };
@@ -316,9 +314,6 @@ this repo's history. If you consider it exposed (on evo its `keys.txt` was mode 
 actual values.
 
 Open:
-- laptop, laptopserver have no recipient/host file yet (commented out in
-  `.sops.yaml`). Before reactivating one: add its recipient + rule, add it to
-  the `shared.yaml` rule, `./secrets.sh rekey`.
 - Post-quantum switch done 2026-11-16 (steps 1–6). Step 7: values not
   rotated yet; the classical YubiKey / backup / host recipients can still
   decrypt nix-secrets commits before the PQ-only rekey.

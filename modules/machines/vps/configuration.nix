@@ -43,12 +43,6 @@ in
     allowedUDPPorts = [ 51820 21820 ];
   };
 
-  services.openssh.settings = {
-    PermitRootLogin = "no";
-    PasswordAuthentication = false;
-    KbdInteractiveAuthentication = false;
-  };
-
   boot.loader.grub.useOSProber = lib.mkForce false;
   # dotfiles.bootloader sets "max", which GRUB rejects here (console errors).
   boot.loader.grub.gfxmodeEfi = lib.mkForce "auto";

@@ -1,9 +1,8 @@
-# CrowdSec on the host: sshd (replaces fail2ban) and Immich's failed logins,
-# enforced by the firewall bouncer on INPUT and DOCKER-USER.
-# Internet traffic to Immich comes through newt, so here it's local traffic and
-# a ban doesn't stop it: that's blocked on the VPS (vps/crowdsec.nix,
-# vps/immich-bf on traefik's log). This one covers direct hits (LAN is
-# whitelisted, crowdsecurity/whitelists) and feeds the community blocklist.
+# CrowdSec on the host: sshd (replaces fail2ban), enforced by the firewall
+# bouncer on INPUT and DOCKER-USER. Other modules add acquisitions, parsers and
+# scenarios for their services. Internet traffic through newt is local traffic
+# here, so a ban doesn't stop it: that's blocked on the VPS. LAN is whitelisted
+# (crowdsecurity/whitelists); decisions feed the community blocklist.
 { config, ... }:
 let
   dataDir = config.services.crowdsec.settings.config.config_paths.data_dir;
@@ -25,9 +24,6 @@ in
         "crowdsecurity/linux" # syslog + sshd + geoip
         "crowdsecurity/whitelist-good-actors"
       ];
-      # Hub's gauth-fr/immich-logs expects program 'immich'; parser below
-      # instead, its log_type feeds these.
-      scenarios = [ "gauth-fr/immich-bf" ];
       # Never ban private ranges (LAN, docker bridges, newt).
       parsers = [ "crowdsecurity/whitelists" ];
     };
@@ -59,33 +55,7 @@ in
           journalctl_filter = [ "_SYSTEMD_UNIT=sshd.service" ];
           labels.type = "syslog";
         }
-        {
-          source = "journalctl";
-          journalctl_filter = [ "CONTAINER_NAME=immich_server" ];
-          labels.type = "syslog";
-        }
       ];
-
-      # `[Nest] 7 - 11/12/2026, 10:00:00 PM WARN [Api:AuthService] Failed login
-      # attempt for user x@y.z from ip address 1.2.3.4` (maybe with ANSI colours).
-      # IP is the real client: Immich trusts X-Forwarded-For from private ranges
-      # (newt via docker bridge). Timestamp from journald.
-      parsers.s01Parse = [{
-        name = "nucserver/immich-logs";
-        description = "Immich failed logins";
-        filter = "evt.Parsed.program == 'immich_server'";
-        onsuccess = "next_stage";
-        grok = {
-          pattern = "Failed login attempt for user %{DATA:username} from ip address %{IP:source_ip}";
-          apply_on = "message";
-        };
-        statics = [
-          { meta = "log_type"; value = "immich_failed_auth"; }
-          { meta = "service"; value = "immich"; }
-          { meta = "user"; expression = "evt.Parsed.username"; }
-          { meta = "source_ip"; expression = "evt.Parsed.source_ip"; }
-        ];
-      }];
 
       profiles = [
         {

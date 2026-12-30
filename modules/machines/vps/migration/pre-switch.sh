@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 # Last step on the Ubuntu VPS before nixos-anywhere (see docs/vps.md):
-#   ssh root@<vps> 'bash -s' < modules/machines/vps/migration/pre-switch.sh
+#   ssh root@<vps> "DBS='<dotfiles.vps.backup.dumps names>' bash -s" < modules/machines/vps/migration/pre-switch.sh
 # Records what runs, stops every container (downtime starts here) and takes a
 # restic snapshot tagged nixos-migration that vps-migrate-restore restores.
 #
 # With --test (rehearsal on vps-test): nothing is stopped. The DB containers
 # are paused while restic runs, so their data dirs are crash-consistent; the
 # apps using them stall for that time. Snapshot tag: nixos-migration-test.
-#   ssh root@<vps> 'bash -s -- --test' < modules/machines/vps/migration/pre-switch.sh
+#   ssh root@<vps> "DBS='<dotfiles.vps.backup.dumps names>' bash -s -- --test" < modules/machines/vps/migration/pre-switch.sh
 set -euo pipefail
 
 test_run=
@@ -21,8 +21,8 @@ export HOME=/root
 export RESTIC_REPOSITORY=sftp:storagebox:restic
 export RESTIC_PASSWORD_FILE=/root/.restic-pass
 
-# Same list as the dumps in backup.sh / backup.nix.
-DBS=(dawarich_db umami-db-1 shlink_db FileDrop-DB monkeytype-mongodb)
+# DB containers, same list as dotfiles.vps.backup.dumps (set in nix-private).
+read -r -a DBS <<< "${DBS:?set DBS to the DB container names (dotfiles.vps.backup.dumps)}"
 
 M=/docker/.migration
 mkdir -p "$M"

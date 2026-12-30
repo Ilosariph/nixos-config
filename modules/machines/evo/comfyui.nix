@@ -115,8 +115,8 @@ in
 
   # ComfyUI has no auth and the Manager can install custom nodes (= code exec),
   # so loopback access is limited to nginx and newt (Pangolin tunnel) by UID.
-  # Everything else local is rejected — notably Hermes, which runs as root with
-  # --network=host. ComfyUI's own user stays allowed for self-requests.
+  # Everything else local is rejected. ComfyUI's own user stays allowed for
+  # self-requests.
   networking.firewall.extraCommands = ''
     iptables -N comfyui-local 2>/dev/null || true
     iptables -F comfyui-local

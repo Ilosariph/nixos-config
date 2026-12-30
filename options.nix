@@ -237,12 +237,11 @@
           default = [];
           description = "List of backup jobs to run.";
         };
-      };
-      photon = {
-        enable = lib.mkOption {
-          type = lib.types.bool;
-          default = false;
-          description = "Self-hosted Photon reverse geocoder container (Dawarich backend).";
+        extraExcludes = lib.mkOption {
+          type = lib.types.attrsOf (lib.types.listOf lib.types.str);
+          default = { };
+          example = { docker-configs = [ "/app/db/" ]; };
+          description = "Job name -> excludes added to that job's own (lets another module extend a job).";
         };
       };
       hermes = {
@@ -384,7 +383,7 @@
         };
         hosts = lib.mkOption {
           type = lib.types.listOf lib.types.str;
-          default = [ "evo" "mainpc" "laptop" "macbook" "nucserver" "laptopserver" ];
+          default = [ "evo" "mainpc" "macbook" "nucserver" ];
           description = "nixosConfigurations Hermes may eval/build.";
         };
         port = lib.mkOption {
@@ -489,7 +488,13 @@
         repo = lib.mkOption {
           type = lib.types.str;
           default = "git+https://github.com/Ilosariph/nixos-config";
-          description = "Default flake repo (git+https/git+ssh URL, no ?ref). Overridable per run with -r.";
+          description = "Default flake repo (git+https/git+ssh URL, no ?ref). Overridable per run with -r (allowedRepos only).";
+        };
+        allowedRepos = lib.mkOption {
+          type = lib.types.listOf lib.types.str;
+          default = [ config.dotfiles.services.pullSwitch.repo ];
+          defaultText = lib.literalExpression "[ config.dotfiles.services.pullSwitch.repo ]";
+          description = "Repos -r may pick. pull-switch runs as root without a password, so any other repo would be root for the main user.";
         };
         branch = lib.mkOption {
           type = lib.types.str;
@@ -667,7 +672,7 @@
       sshAgent = lib.mkOption {
         type = lib.types.enum [ "bitwarden" "1password" "none" ];
         default = "bitwarden";
-        description = "SSH agent for ssh IdentityAgent, SSH_AUTH_SOCK and git signing. \"none\" on servers to use the forwarded agent.";
+        description = "SSH agent for ssh IdentityAgent, SSH_AUTH_SOCK and git signing. \"none\" on servers: uses whatever agent the session has (ssh -A when signing commits there).";
       };
       docker = {
         enable = lib.mkOption {
@@ -1227,13 +1232,29 @@
         };
         user = lib.mkOption {
           type = lib.types.str;
-          default = config.dotfiles.user.name;
-          description = "User that the deployed profile activates as. Defaults to dotfiles.user.name.";
+          default = "deploy";
+          description = ''
+            Dedicated system user deploy-rs logs in as. Only this user gets the
+            passwordless sudo rules activation needs; the main user keeps
+            password sudo.
+          '';
         };
         sshUser = lib.mkOption {
           type = lib.types.nullOr lib.types.str;
           default = null;
           description = "SSH user for connecting. Defaults to target.user when null.";
+        };
+        authorizedKeys = lib.mkOption {
+          type = lib.types.listOf lib.types.str;
+          default = config.dotfiles.services.ssh.authorizedKeys;
+          defaultText = lib.literalExpression "config.dotfiles.services.ssh.authorizedKeys";
+          description = "SSH public keys allowed to log in as the deploy user.";
+        };
+        from = lib.mkOption {
+          type = lib.types.listOf lib.types.str;
+          default = [ ];
+          example = [ "192.168.1.10" ];
+          description = "If set, the deploy user's keys only work from these addresses (authorized_keys from=).";
         };
         hostname = lib.mkOption {
           type = lib.types.nullOr lib.types.str;

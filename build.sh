@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Usage: ./build.sh [--local-secrets] [--local-private] [flake-name] [nix|boot|test|home|vm] [optional-label]
+# Usage: ./build.sh [--local-secrets] [--local-private] [flake-name] [nix|boot|test|vm] [optional-label]
 #   --local-secrets  Build against the nix-secrets clone ($NIX_SECRETS_DIR,
 #                    default ~/nix-secrets) as it is on disk, uncommitted edits
 #                    included, instead of the locked input. flake.lock untouched.
@@ -26,13 +26,13 @@ done
 set -- "${ARGS[@]}"
 
 # 1. Flake Config Name
-if [[ -n "${1:-}" && ! "$1" =~ ^(nix|boot|test|home|vm)$ ]]; then
+if [[ -n "${1:-}" && ! "$1" =~ ^(nix|boot|test|vm)$ ]]; then
   FLAKE_NAME="$1"
   shift
 fi
 
 # 2. Mode Selection
-if [[ -n "${1:-}" && "$1" =~ ^(nix|boot|test|home|vm)$ ]]; then
+if [[ -n "${1:-}" && "$1" =~ ^(nix|boot|test|vm)$ ]]; then
   MODE="$1"
   shift
 fi
@@ -53,7 +53,6 @@ case "$MODE" in
   nix)  CMD=("${NH[@]}" os switch . -H "$FLAKE_NAME") ;;
   boot) CMD=("${NH[@]}" os boot . -H "$FLAKE_NAME") ;;
   test) CMD=("${NH[@]}" os test . -H "$FLAKE_NAME") ;;
-  home) CMD=("${NH[@]}" home switch . -c "$FLAKE_NAME") ;;
   vm)
     echo "Cleaning up previous VM builds..."
     rm -rf ./result

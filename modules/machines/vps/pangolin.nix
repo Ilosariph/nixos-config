@@ -23,10 +23,8 @@ let
   crowdsecHost = "172.17.0.1";
 
   traefikStatic = {
-    api = {
-      insecure = true;
-      dashboard = true;
-    };
+    # No `api`: insecure mode would serve it on gerbil:8080 to every container on
+    # the pangolin and proxy networks.
     providers = {
       http = {
         endpoint = "http://pangolin:3001/api/v1/traefik-config";

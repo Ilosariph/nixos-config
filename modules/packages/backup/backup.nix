@@ -86,7 +86,17 @@
           find "$DEST" -mindepth 1 -maxdepth 1 -type d -name 'snap_*.partial' -exec rm -rf {} +
           echo "Starting snapshot: $SOURCE -> $SNAP_DIR"
           mkdir -p "$WORK_DIR"
-          ${pkgs.rsync}/bin/rsync -avh --no-owner --no-group "''${EXCLUDES[@]}" "$SOURCE" "$WORK_DIR"
+          # Hardlink files unchanged since the newest snapshot instead of copying them
+          # again. CIFS forces one file mode, so perms never match there: compare
+          # without them, or nothing would ever be linked.
+          LINK=()
+          PREV=$(ls -1 "$DEST" | grep -E '^snap_[0-9]{4}-[0-9]{2}-[0-9]{2}_[0-9]{2}-[0-9]{2}-[0-9]{2}$' | sort | tail -n 1 || true)
+          if [[ -n "$PREV" ]]; then
+            LINK=(--link-dest="$DEST/$PREV")
+            case "$(stat -f -c %T "$DEST")" in smb2|cifs) LINK+=(--no-perms) ;; esac
+            echo "Hardlinking unchanged files from $PREV"
+          fi
+          ${pkgs.rsync}/bin/rsync -avh --no-owner --no-group "''${LINK[@]}" "''${EXCLUDES[@]}" "$SOURCE" "$WORK_DIR"
           [[ -n "$STAGE" ]] && ${pkgs.rsync}/bin/rsync -avh --no-owner --no-group "$STAGE/" "$WORK_DIR"
           mv "$WORK_DIR" "$SNAP_DIR"
           echo "Snapshot complete: $SNAP_DIR"
@@ -125,7 +135,8 @@
             ExecStart = lib.concatStringsSep " " (
               [ "${backupScript}" "--mode" job.mode "--source" (lib.escapeShellArg job.source) "--destination" (lib.escapeShellArg job.destination) ]
               ++ lib.optional (job.keep != null) "--keep ${toString job.keep}"
-              ++ lib.concatMap (e: [ "--exclude" (lib.escapeShellArg e) ]) job.excludes
+              ++ lib.concatMap (e: [ "--exclude" (lib.escapeShellArg e) ])
+                (job.excludes ++ cfg.extraExcludes.${job.name} or [ ])
               ++ lib.optional job.sqlite "--sqlite"
             );
           } // lib.optionalAttrs (job.preCommand != null) {

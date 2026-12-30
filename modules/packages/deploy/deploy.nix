@@ -64,8 +64,22 @@ in {
       })
 
       (lib.mkIf t.enable {
+        # deploy-rs logs in as its own user, so a process running as the main
+        # user can't use these rules (any store path's switch-to-configuration
+        # = root). The main user keeps password sudo.
+        users.users.${t.user} = {
+          isSystemUser = true;
+          group = t.user;
+          useDefaultShell = true;
+          home = "/var/empty";
+          openssh.authorizedKeys.keys = map
+            (k: lib.optionalString (t.from != [ ]) ''from="${lib.concatStringsSep "," t.from}" '' + k)
+            t.authorizedKeys;
+        };
+        users.groups.${t.user} = { };
+
         security.sudo.extraRules = [{
-          users = [ config.dotfiles.user.name ];
+          users = [ t.user ];
           commands = [
             { command = "/nix/store/*/bin/switch-to-configuration *"; options = [ "NOPASSWD" ]; }
             { command = "/nix/store/*/activate-rs *"; options = [ "NOPASSWD" ]; }
@@ -88,7 +102,8 @@ in {
 
   flake.deploy.nodes = deployNodes;
 
-  flake.checks = lib.mapAttrs
-    (_system: deployLib: deployLib.deployChecks { nodes = deployNodes; })
-    inputs.deploy-rs.lib;
+  # Only the flake's own systems (deploy-rs.lib also has darwin ones, which
+  # nixpkgs no longer evaluates).
+  flake.checks = lib.genAttrs config.systems
+    (system: inputs.deploy-rs.lib.${system}.deployChecks { nodes = deployNodes; });
 }

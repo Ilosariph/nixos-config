@@ -27,7 +27,7 @@
 
       # 1Password GUI (desktop only)
       programs._1password-gui = {
-        enable = true;
+        enable = config.dotfiles.programs._1password.enable;
         polkitPolicyOwners = [ config.dotfiles.user.name ];
       };
 
