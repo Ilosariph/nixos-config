@@ -43,6 +43,8 @@ Remote servers (evo, nucserver, vps) are deployed from mainpc with `./deploy.sh`
 ./deploy.sh --local-private .#nucserver  # Use the ./nix-private checkout as on disk (also --local-secrets), no lock bump
 ```
 
+Container image releases: hosts with `oci-containers` run `container-update-notify.timer` daily (`modules/packages/container-updates/`), which posts each new release once to Discord (webhook: shared sops secret `container-updates-discord-webhook`): newer version tags of the same shape for pinned tags (`ee-1.24.0` -> `ee-1.29.1`, via `./image-updates.sh`), new digests for `latest`. Update a `latest` container from a shell: `ssh -t <host> sudo container-update <name>` (or `--all`; no args lists them). Run the release check by hand with `./image-updates.sh vps` or `./image-updates.sh --image docker.io/traefik:v3.7.13`.
+
 To add a machine as a deploy target, set `dotfiles.deploy.target.enable = true` in its options.nix. The hostname is auto-derived from `dotfiles.network.staticIP` or `dotfiles.network.hostname`; set `dotfiles.deploy.target.hostname` explicitly if neither is set.
 
 SSH port: `ssh.port` in private.nix → `dotfiles.services.ssh.port` (sshd, firewall, fail2ban, deploy-rs `sshOpts`, ssh client `Port` + `HostKeyAlias` for the servers). Port change: set `dotfiles.services.ssh.keepPort22 = true` (default false) and deploy first, so 22 stays open too; deploy.sh falls back to 22 when a host doesn't answer on the new port yet. Drop it only after every server answers on the new port.
