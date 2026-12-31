@@ -1,0 +1,256 @@
+diff --git a/src/commands/sync.rs b/src/commands/sync.rs
+index 65804b8..88db257 100644
+--- a/src/commands/sync.rs
++++ b/src/commands/sync.rs
+@@ -1,12 +1,16 @@
+ use crate::commands::gen_srf::{gen_srf_for_mod, open_cache_or_gen_srf};
+ use crate::mod_cache::ModCache;
+ use crate::{repository, srf};
+-use indicatif::{ProgressBar, ProgressState, ProgressStyle};
++use indicatif::{MultiProgress, ProgressBar, ProgressStyle};
++use rayon::prelude::*;
+ use snafu::{ResultExt, Snafu};
+ use std::collections::HashMap;
+ use std::fs::File;
+ use std::io::{BufReader, BufWriter, Cursor, Read, Seek, SeekFrom};
+ use std::path::Path;
++use std::sync::atomic::{AtomicUsize, Ordering};
++use std::sync::Mutex;
++use std::time::Duration;
+ use tempfile::tempfile;
+ 
+ #[derive(Debug)]
+@@ -186,52 +190,168 @@ fn remove_leftover_files<'a>(
+     Ok(())
+ }
+ 
+-fn execute_command_list(
+-    agent: &mut ureq::Agent,
++// counts downloaded bytes into the file bar and the total bar
++struct Counting<'a, R> {
++    inner: R,
++    pb: &'a ProgressBar,
++    total: &'a ProgressBar,
++    got: u64,
++}
++
++impl<R: Read> Read for Counting<'_, R> {
++    fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
++        let n = self.inner.read(buf)?;
++        self.got += n as u64;
++        self.pb.inc(n as u64);
++        self.total.inc(n as u64);
++        Ok(n)
++    }
++}
++
++fn download_one(
++    agent: &ureq::Agent,
+     remote_base: &str,
+     local_base: &Path,
+-    commands: &[DownloadCommand],
++    command: &DownloadCommand,
++    pb: &ProgressBar,
++    total: &ProgressBar,
+ ) -> Result<(), Error> {
+-    for (i, command) in commands.iter().enumerate() {
+-        println!("downloading {} of {} - {}", i, commands.len(), command.file);
+-
+-        // download into temp file first in case we have a failure. this avoids us writing garbage data
+-        // which will later make us crash in gen_srf
+-        let mut temp_download_file = tempfile().context(IoSnafu)?;
+-
+-        let remote_url = format!("{}{}", remote_base, command.file);
+-
+-        let response = agent.get(&remote_url).call().context(HttpSnafu {
+-            url: remote_url.clone(),
+-        })?;
++    // download into temp file first in case we have a failure. this avoids us writing garbage data
++    // which will later make us crash in gen_srf
++    let mut temp_download_file = tempfile().context(IoSnafu)?;
++
++    let remote_url = format!("{}{}", remote_base, command.file);
++
++    let response = agent.get(&remote_url).call().context(HttpSnafu {
++        url: remote_url.clone(),
++    })?;
++
++    let len = response
++        .header("Content-Length")
++        .and_then(|len| len.parse().ok())
++        .unwrap_or(command.end - command.begin);
++    pb.set_length(len);
++    pb.set_position(0);
++    pb.set_message(command.file.clone());
++
++    let mut reader = Counting {
++        inner: response.into_reader(),
++        pb,
++        total,
++        got: 0,
++    };
++    if let Err(e) = std::io::copy(&mut reader, &mut temp_download_file) {
++        // a retry counts these bytes again
++        total.set_position(total.position().saturating_sub(reader.got));
++        return Err(Error::Io { source: e });
++    }
+ 
+-        let pb = response
+-            .header("Content-Length")
+-            .and_then(|len| len.parse().ok())
+-            .map_or_else(ProgressBar::new_spinner, ProgressBar::new);
++    // copy from temp to permanent file
++    let file_path = local_base.join(Path::new(&command.file));
++    std::fs::create_dir_all(file_path.parent().expect("file_path did not have a parent"))
++        .context(IoSnafu)?;
++    let mut local_file = File::create(&file_path).context(IoSnafu)?;
+ 
+-        pb.set_style(ProgressStyle::with_template("{spinner:.green} [{elapsed_precise}] [{wide_bar:.cyan/blue}] {bytes}/{total_bytes} ({eta})")
+-            .unwrap()
+-            .with_key("eta", |state: &ProgressState, w: &mut dyn std::fmt::Write| write!(w, "{:.1}s", state.eta().as_secs_f64()).unwrap())
+-            .progress_chars("#>-"));
++    temp_download_file
++        .seek(SeekFrom::Start(0))
++        .context(IoSnafu)?;
++    std::io::copy(&mut temp_download_file, &mut local_file).context(IoSnafu)?;
+ 
+-        let reader = response.into_reader();
++    Ok(())
++}
+ 
+-        std::io::copy(&mut pb.wrap_read(reader), &mut temp_download_file).context(IoSnafu)?;
++// downloads NIMBLE_JOBS (default 8) files at once, retries each up to 3 times and
++// keeps going past failed files; fails at the end if any file failed
++fn execute_command_list(
++    agent: &ureq::Agent,
++    remote_base: &str,
++    local_base: &Path,
++    commands: &[DownloadCommand],
++) -> Result<(), Error> {
++    if commands.is_empty() {
++        return Ok(());
++    }
+ 
+-        // copy from temp to permanent file
+-        let file_path = local_base.join(Path::new(&command.file));
+-        std::fs::create_dir_all(file_path.parent().expect("file_path did not have a parent"))
+-            .context(IoSnafu)?;
+-        let mut local_file = File::create(&file_path).context(IoSnafu)?;
++    let jobs = std::env::var("NIMBLE_JOBS")
++        .ok()
++        .and_then(|j| j.parse::<usize>().ok())
++        .filter(|&j| j > 0)
++        .unwrap_or(8)
++        .min(commands.len());
++
++    let mp = MultiProgress::new();
++    let total_bytes: u64 = commands.iter().map(|c| c.end - c.begin).sum();
++    let total = mp.add(ProgressBar::new(total_bytes));
++    total.set_style(
++        ProgressStyle::with_template(
++            "[{elapsed_precise}] [{wide_bar:.cyan/blue}] {bytes}/{total_bytes} {binary_bytes_per_sec} ETA {eta} | {msg}",
++        )
++        .unwrap()
++        .progress_chars("#>-"),
++    );
++    total.set_message(format!("0/{} files", commands.len()));
++    println!(
++        "downloading {} files ({} MiB) with {} parallel downloads",
++        commands.len(),
++        total_bytes / (1024 * 1024),
++        jobs
++    );
++
++    let next = AtomicUsize::new(0);
++    let done = AtomicUsize::new(0);
++    let failures = Mutex::new(Vec::new());
++
++    std::thread::scope(|s| {
++        for _ in 0..jobs {
++            let pb = mp.add(ProgressBar::new(0));
++            pb.set_style(
++                ProgressStyle::with_template("  {bytes:>10}/{total_bytes:<10} {wide_msg}").unwrap(),
++            );
++            let (total, next, done, failures, mp) = (&total, &next, &done, &failures, &mp);
++            s.spawn(move || {
++                while let Some(command) = commands.get(next.fetch_add(1, Ordering::Relaxed)) {
++                    let mut last_err = None;
++                    for attempt in 0..3u64 {
++                        if attempt > 0 {
++                            std::thread::sleep(Duration::from_secs(2 * attempt));
++                        }
++                        match download_one(agent, remote_base, local_base, command, &pb, total) {
++                            Ok(()) => {
++                                last_err = None;
++                                break;
++                            }
++                            Err(e) => last_err = Some(e),
++                        }
++                    }
++                    if let Some(e) = last_err {
++                        let msg = format!("failed: {}: {e}", command.file);
++                        if mp.is_hidden() {
++                            eprintln!("{msg}");
++                        } else {
++                            let _ = mp.println(msg);
++                        }
++                        failures.lock().unwrap().push(command.file.clone());
++                    }
++                    let d = done.fetch_add(1, Ordering::Relaxed) + 1;
++                    total.set_message(format!("{d}/{} files", commands.len()));
++                }
++                pb.finish_and_clear();
++            });
++        }
++    });
++    total.finish();
+ 
+-        temp_download_file
+-            .seek(SeekFrom::Start(0))
+-            .context(IoSnafu)?;
+-        std::io::copy(&mut temp_download_file, &mut local_file).context(IoSnafu)?;
++    let failed = failures.into_inner().unwrap();
++    if failed.is_empty() {
++        Ok(())
++    } else {
++        Err(Error::Io {
++            source: std::io::Error::new(
++                std::io::ErrorKind::Other,
++                format!("{} of {} files failed", failed.len(), commands.len()),
++            ),
++        })
+     }
+-
+-    Ok(())
+ }
+ 
+ pub fn sync(
+@@ -247,20 +367,20 @@ pub fn sync(
+ 
+     let check = diff_repo(&mod_cache, &remote_repo);
+ 
+-    println!("mods to check: {check:#?}");
++    println!("{} mods to check", check.len());
+ 
+     // remove all mods to check from cache, we'll read them later
+     for r#mod in &check {
+         mod_cache.remove(&r#mod.checksum);
+     }
+ 
+-    let mut download_commands = vec![];
+-
+-    for r#mod in &check {
+-        download_commands.extend(diff_mod(agent, repo_url, base_path, r#mod).unwrap());
+-    }
+-
+-    println!("download commands: {download_commands:#?}");
++    // fetch and compare the mods' srf files in parallel
++    let agent_ref: &ureq::Agent = agent;
++    let download_commands: Vec<DownloadCommand> = check
++        .par_iter()
++        .map(|r#mod| diff_mod(agent_ref, repo_url, base_path, r#mod).unwrap())
++        .flatten()
++        .collect();
+ 
+     if dry_run {
+         return Ok(());

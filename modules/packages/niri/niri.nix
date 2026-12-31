@@ -30,6 +30,7 @@
         let
           cfg = osConfig.dotfiles.windowManager.settings;
           mainMonitor = osConfig.dotfiles.windowManager.mainMonitor;
+          armaTs3 = osConfig.dotfiles.programs.arma.enable && osConfig.dotfiles.programs.arma.teamspeak.enable;
 
           parseMonitorConfig = monitorStr:
             let
@@ -339,6 +340,13 @@
             }
             ''}
 
+            ${lib.optionalString (armaTs3 && cfg.monitors != []) ''
+            // Own workspace for Arma's TeamSpeak 3, so it never lands on one in use
+            workspace "teamspeak" {
+              open-on-output "${(lib.last (map parseMonitorConfig cfg.monitors)).name}"
+            }
+            ''}
+
             ${lib.optionalString (allSpawnCommands != []) (generateSpawnCommands allSpawnCommands)}
 
             environment {
@@ -381,6 +389,27 @@
               ${lib.concatMapStrings (id: ''match app-id=r#"${id}"#
               '') cfg.sideMonitorApps}open-on-output "${rightMonitor}"
             }
+            ${lib.optionalString armaTs3 ''
+            // Arma's TeamSpeak 3 runs in Arma's Proton (same app id): own workspace, not fullscreen
+            window-rule {
+              match app-id="^steam_app_107410$" title="^TeamSpeak"
+              open-on-workspace "teamspeak"
+              open-fullscreen false
+            }
+            // TS3's (Qt) hidden tray window gets mapped as an empty white window under Wine:
+            // tiny and floating in a corner of TS3's workspace
+            window-rule {
+              match app-id="^steam_app_107410$" title="^$"
+              match app-id="^steam_app_107410$" title="^QTrayIconMessageWindow$"
+              open-on-workspace "teamspeak"
+              open-fullscreen false
+              open-floating true
+              open-focused false
+              default-column-width { fixed 20; }
+              default-window-height { fixed 20; }
+              default-floating-position x=0 y=0 relative-to="bottom-right"
+            }
+            ''}
             '')}
 
             binds {

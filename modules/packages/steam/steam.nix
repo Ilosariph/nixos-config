@@ -24,7 +24,7 @@
       home-manager.users.${config.dotfiles.user.name} = { ... }: {
         xdg.desktopEntries.steam = {
           name = "Steam";
-          exec = "steam";
+          exec = "steam %U";
           icon = "steam";
           terminal = false;
           type = "Application";

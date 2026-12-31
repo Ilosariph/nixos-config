@@ -116,6 +116,37 @@ Also add the partition to `boot.initrd.luks.devices` in `hardware-configuration.
 
 ---
 
+# Modded Arma 3 (mainpc)
+
+`dotfiles.programs.arma` (`modules/packages/arma/`). Manual steps on a fresh install:
+
+1. Repos: `arma.repos.<id> = { url = "https://…/"; name = "…"; };` in private.nix (`./secrets.sh edit private.nix`).
+2. Steam: install Arma 3, Properties → Compatibility → force **GE-Proton** (nixpkgs `proton-ge-bin`, added by the
+   arma module; the native Linux build never creates the prefix the mods and TS3 live in), start it once.
+   Launch options (`arma-steam-wrap` passes the repo's mods; Steam's confirmation dialog for custom launch args
+   breaks on the long mod list):
+   `PROTON_ENABLE_WAYLAND=1 arma-steam-wrap %command%`
+   - Wine's Wayland driver keeps the mouse in Arma on several monitors; X11 via xwayland-satellite doesn't.
+     Proton Experimental has no Wayland driver (the variable does nothing there).
+   - TS3 crashes at startup under GE-Proton10 (Wine 10); GE-Proton 11 works.
+   - No gamescope: TS3 has to share Arma's Wine and display (TS3 beside Arma in gamescope dies with X BadWindow).
+   - TS3 lists Wine's named audio devices as unavailable (red): keep its default devices and set
+     `dotfiles.programs.arma.teamspeak.sink`/`.source` (PULSE_SINK/PULSE_SOURCE for TS3 only).
+3. TeamSpeak 3 (Windows client in Arma's prefix, for TFAR/ACRE): download the Windows 64-bit client from
+   teamspeak.com to `~/Downloads` (behind Cloudflare, so nix can't fetch it), then:
+   ```bash
+   arma-ts3 install                         # or: arma-ts3 install <installer.exe>
+   arma-ts3 plugin <file.ts3_plugin>        # TFAR plugin (ACRE copies its own)
+   ```
+4. Start Arma from a repo's launcher entry: syncs mods, launches Arma with them and joins the repo's server (`dotfiles.programs.arma.autoConnect`), starts TS3 once Arma has run 30 s
+   (from `arma-steam-wrap`, inside Steam's sandbox, so it shares Arma's wineserver: needed for ACRE/TFAR) and
+   closes TS3 when Arma exits (else Steam keeps the game "running" and the next launch waits for TS3).
+   `arma-mods sync|launch <id>`, `arma-mods list`. The "TeamSpeak 3 (Arma)" entry / `arma-ts3 start` runs TS3
+   alone via protontricks (own wineserver): setup only, a running one is restarted when Arma starts.
+   Log: `$XDG_RUNTIME_DIR/arma-mods/ts3.log`.
+
+---
+
 # Pangolin (evo)
 Create `/etc/nixos/secrets/pangolin.env`:
 ```bash

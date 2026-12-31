@@ -810,6 +810,52 @@
           description = "Enable Steam gaming platform.";
         };
       };
+      arma = {
+        enable = lib.mkOption {
+          type = lib.types.bool;
+          default = false;
+          description = "Enable modded Arma 3: Nimble mod sync for each repo in private.nix `arma.repos` (periodic timer + one launcher entry per repo). Needs steam.";
+        };
+        driveC = lib.mkOption {
+          type = lib.types.str;
+          default = "/home/${config.dotfiles.user.name}/.local/share/Steam/steamapps/compatdata/107410/pfx/drive_c";
+          description = "drive_c of Arma 3's Proton prefix (in the Steam library Arma is installed in). Mods go to <driveC>/nimble/<repo>.";
+        };
+        syncCalendar = lib.mkOption {
+          type = lib.types.str;
+          default = "Mon,Thu *-*-* 17:00:00";
+          description = "systemd OnCalendar for the periodic mod sync (Persistent, so missed runs catch up).";
+        };
+        autoConnect = lib.mkOption {
+          type = lib.types.bool;
+          default = true;
+          description = "Launcher entries join the repo's first server from repo.json right away (-connect/-port/-password, like Swifty).";
+        };
+        teamspeak = {
+          enable = lib.mkOption {
+            type = lib.types.bool;
+            default = true;
+            description = "Windows TeamSpeak 3 client in Arma's Proton prefix, so TFAR/ACRE plugins reach Arma. `arma-ts3` (install, plugins, standalone start for setup via protontricks) + launcher entry.";
+          };
+          autoStart = lib.mkOption {
+            type = lib.types.bool;
+            default = true;
+            description = "Start TeamSpeak 3 once Arma runs, when Arma is started from a repo's launcher entry: arma-steam-wrap runs it with Arma's Steam runtime + Proton, so both share one wineserver (protontricks can't: own sandbox, private /tmp).";
+          };
+          sink = lib.mkOption {
+            type = lib.types.nullOr lib.types.str;
+            default = null;
+            example = "sink-comms";
+            description = "PulseAudio/PipeWire sink TS3 uses as its default output (PULSE_SINK): Wine's named devices show as unavailable in TS3, its default one works.";
+          };
+          source = lib.mkOption {
+            type = lib.types.nullOr lib.types.str;
+            default = null;
+            example = "source-mic";
+            description = "PulseAudio/PipeWire source TS3 uses as its default capture device (PULSE_SOURCE).";
+          };
+        };
+      };
       blog = {
         enable = lib.mkOption {
           type = lib.types.bool;
