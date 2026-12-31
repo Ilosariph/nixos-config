@@ -96,13 +96,19 @@
           niri = "${osConfig.programs.niri.package}/bin/niri";
 
           plezyAppId = ''^com\.edde746\.plezy$'';
+          # Windows that always open at full width (Mod+F state, not fullscreen).
+          # Grayjay (CEF) has the generic app id "cef", so it's matched by title too.
+          alwaysFullWidth = [
+            { appId = plezyAppId; }
+            { appId = "^cef$"; title = "^Grayjay$"; }
+          ];
           defaultColumnProportion = "0.5";
 
           # Niri window rules can't match "alone on workspace", so mirror Umbriel's
           # is_alone rule over IPC: a tiled window that is (or becomes) the only
           # tiled window on its workspace gets the full width, and goes back to the
           # default width once another tiled window joins. Windows made full width
-          # by hand (or by the Plezy rule) are left alone.
+          # by hand (or by the alwaysFullWidth rule) are left alone.
           niriFullWidthAlone = pkgs.writers.writePython3Bin "niri-full-width-alone" { flakeIgnore = [ "E501" "W503" ]; } ''
             import json
             import re
@@ -110,7 +116,16 @@
 
             NIRI = "${niri}"
             DEFAULT_WIDTH = f"{float('${defaultColumnProportion}') * 100:g}%"
-            ALWAYS_FULL = re.compile(${builtins.toJSON plezyAppId})
+            ALWAYS_FULL = [
+                (re.compile(m["appId"]), re.compile(m.get("title", "")))
+                for m in json.loads(${builtins.toJSON (builtins.toJSON alwaysFullWidth)})
+            ]
+
+
+            def always_full(win):
+                return any(a.search(win.get("app_id") or "") and t.search(win.get("title") or "")
+                           for a, t in ALWAYS_FULL)
+
 
             windows = {}
             workspace_output = {}
@@ -151,7 +166,7 @@
                     win = ts[0]
                     if (sole.get(ws) != win["id"]
                             and win["id"] not in auto
-                            and not ALWAYS_FULL.search(win.get("app_id") or "")
+                            and not always_full(win)
                             and (win["id"] == new_id or not is_full_width(win))):
                         set_width(win["id"], "100%")
                         auto.add(win["id"])
@@ -375,10 +390,10 @@
               open-fullscreen true
             }
 
-            // Plezy always takes the full width
+            // Plezy and Grayjay always take the full width
             window-rule {
-              match app-id=r#"${plezyAppId}"#
-              default-column-width { proportion 1.0; }
+              ${lib.concatMapStrings (m: ''match app-id=r#"${m.appId}"#${lib.optionalString (m ? title) " title=r#\"${m.title}\"#"}
+              '') alwaysFullWidth}default-column-width { proportion 1.0; }
             }
 
             ${lib.optionalString (cfg.monitors != []) (let
