@@ -337,11 +337,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1798829745,
-        "narHash": "sha256-VMzJ79cd40D8mfys6cFHqpe+jPDfqCDXuRvuruR98AM=",
+        "lastModified": 1798837461,
+        "narHash": "sha256-zytcSSp57AZl2cfIou/erBRGVcybUkoSnRkgayGanEI=",
         "owner": "Ilosariph",
         "repo": "motorized-faders",
-        "rev": "5a9bde3c196db9a6b5e41ddd85d62397a74f9f5e",
+        "rev": "b34e92ae74321691f0e09e60b6d85a7082641c5d",
         "type": "github"
       },
       "original": {
